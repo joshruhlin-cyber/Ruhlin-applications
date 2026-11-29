@@ -463,9 +463,12 @@
   }
 
   function renderPlayerList() {
-    var n = parseInt(els.playerCount.value, 10) || 2;
-    n = Math.max(2, Math.min(10, n));
-    els.playerCount.value = n;
+    // Read a working count without rewriting the field mid-keystroke — forcing
+    // the displayed value while the user is still typing breaks multi-digit
+    // entry (e.g. typing "1" of "10" gets instantly bumped to the min of "2").
+    // The field is clamped to a clean value on blur instead (see below).
+    var raw = parseInt(els.playerCount.value, 10);
+    var n = isNaN(raw) ? Math.max(2, setupPlayerNames.length || 4) : Math.max(2, Math.min(10, raw));
 
     while (setupPlayerNames.length < n) {
       setupPlayerNames.push('Player ' + (setupPlayerNames.length + 1));
@@ -498,23 +501,33 @@
     updateSequencePreview();
   }
 
-  function getClampedCardRange() {
+  // Pure read: computes a valid {min, max} from whatever is currently typed,
+  // WITHOUT writing back into the fields — safe to call on every keystroke.
+  function readCardRange() {
     var n = setupPlayerNames.length;
     var deckCap = Math.max(1, Math.floor(52 / n));
 
-    var max = parseInt(els.maxCards.value, 10) || 1;
-    if (max > deckCap) max = deckCap;
-    if (max < 1) max = 1;
-    els.maxCards.value = max;
-    els.maxCards.max = deckCap;
+    var max = parseInt(els.maxCards.value, 10);
+    if (isNaN(max)) max = defaultMaxCards(n);
+    max = Math.max(1, Math.min(max, deckCap));
 
-    var min = parseInt(els.minCards.value, 10) || 1;
-    if (min < 1) min = 1;
-    if (min > max) min = max;
-    els.minCards.value = min;
-    els.minCards.max = max;
+    var min = parseInt(els.minCards.value, 10);
+    if (isNaN(min)) min = 1;
+    min = Math.max(1, Math.min(min, max));
 
     return { min: min, max: max };
+  }
+
+  // Commits a clamped range back into the fields — call only when the user is
+  // done editing (on blur) or when the settings are actually used (starting
+  // the game), never on every keystroke.
+  function getClampedCardRange() {
+    var range = readCardRange();
+    els.maxCards.value = range.max;
+    els.maxCards.max = Math.max(1, Math.floor(52 / setupPlayerNames.length));
+    els.minCards.value = range.min;
+    els.minCards.max = range.max;
+    return range;
   }
 
   function refreshDealerOptions() {
@@ -540,19 +553,28 @@
   }
 
   function updateSequencePreview() {
-    var range = getClampedCardRange();
+    var range = readCardRange();
     var seq = buildSequence(range.max, range.min);
     els.sequencePreview.textContent =
       seq.length + ' rounds total: ' + seq.join(' → ') + ' cards per hand.';
   }
 
   els.playerCount.addEventListener('input', renderPlayerList);
+  els.playerCount.addEventListener('focus', function () { els.playerCount.select(); });
+  els.playerCount.addEventListener('blur', function () {
+    var raw = parseInt(els.playerCount.value, 10);
+    els.playerCount.value = isNaN(raw) ? setupPlayerNames.length : Math.max(2, Math.min(10, raw));
+  });
   els.addPlayerBtn.addEventListener('click', function () {
     els.playerCount.value = Math.min(10, (parseInt(els.playerCount.value, 10) || 2) + 1);
     renderPlayerList();
   });
   els.maxCards.addEventListener('input', updateSequencePreview);
+  els.maxCards.addEventListener('focus', function () { els.maxCards.select(); });
+  els.maxCards.addEventListener('blur', function () { getClampedCardRange(); updateSequencePreview(); });
   els.minCards.addEventListener('input', updateSequencePreview);
+  els.minCards.addEventListener('focus', function () { els.minCards.select(); });
+  els.minCards.addEventListener('blur', function () { getClampedCardRange(); updateSequencePreview(); });
 
   function updateScoringNote() {
     var mode = els.scoringMode.value;
@@ -574,7 +596,9 @@
   }
   els.scoringMode.addEventListener('change', updateScoringNote);
   els.exactBonus.addEventListener('input', updateScoringNote);
+  els.exactBonus.addEventListener('focus', function () { els.exactBonus.select(); });
   els.perTrick.addEventListener('input', updateScoringNote);
+  els.perTrick.addEventListener('focus', function () { els.perTrick.select(); });
   updateScoringNote();
 
   // ---------- Scoring cheat sheet ----------
