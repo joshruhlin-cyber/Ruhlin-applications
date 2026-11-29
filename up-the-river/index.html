@@ -559,8 +559,17 @@
       seq.length + ' rounds total: ' + seq.join(' → ') + ' cards per hand.';
   }
 
+  // Select the field's contents so typing replaces rather than appends.
+  // Bound to BOTH 'focus' and 'click': a click/tap on a field that's already
+  // focused does not re-fire 'focus' in real browsers, so 'focus' alone misses
+  // the common case of tapping back into a field you just edited.
+  function selectOnActivate(el) {
+    el.addEventListener('focus', function () { el.select(); });
+    el.addEventListener('click', function () { el.select(); });
+  }
+
   els.playerCount.addEventListener('input', renderPlayerList);
-  els.playerCount.addEventListener('focus', function () { els.playerCount.select(); });
+  selectOnActivate(els.playerCount);
   els.playerCount.addEventListener('blur', function () {
     var raw = parseInt(els.playerCount.value, 10);
     els.playerCount.value = isNaN(raw) ? setupPlayerNames.length : Math.max(2, Math.min(10, raw));
@@ -570,10 +579,10 @@
     renderPlayerList();
   });
   els.maxCards.addEventListener('input', updateSequencePreview);
-  els.maxCards.addEventListener('focus', function () { els.maxCards.select(); });
+  selectOnActivate(els.maxCards);
   els.maxCards.addEventListener('blur', function () { getClampedCardRange(); updateSequencePreview(); });
   els.minCards.addEventListener('input', updateSequencePreview);
-  els.minCards.addEventListener('focus', function () { els.minCards.select(); });
+  selectOnActivate(els.minCards);
   els.minCards.addEventListener('blur', function () { getClampedCardRange(); updateSequencePreview(); });
 
   function updateScoringNote() {
@@ -596,9 +605,9 @@
   }
   els.scoringMode.addEventListener('change', updateScoringNote);
   els.exactBonus.addEventListener('input', updateScoringNote);
-  els.exactBonus.addEventListener('focus', function () { els.exactBonus.select(); });
+  selectOnActivate(els.exactBonus);
   els.perTrick.addEventListener('input', updateScoringNote);
-  els.perTrick.addEventListener('focus', function () { els.perTrick.select(); });
+  selectOnActivate(els.perTrick);
   updateScoringNote();
 
   // ---------- Scoring cheat sheet ----------
@@ -814,7 +823,7 @@
 
   function wireSequentialNav(inputs) {
     inputs.forEach(function (inp, idx) {
-      inp.addEventListener('focus', function () { inp.select(); });
+      selectOnActivate(inp);
       inp.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') {
           e.preventDefault();
