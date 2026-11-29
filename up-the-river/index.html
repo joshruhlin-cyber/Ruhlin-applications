@@ -111,6 +111,13 @@
   .btn-danger:hover { background: rgba(248,113,113,0.1); }
   .btn-small { padding: 6px 12px; font-size: 0.8rem; }
   .btn-icon { background: transparent; border: none; color: var(--muted); font-size: 1.1rem; padding: 4px 8px; }
+  .btn-help {
+    background: transparent; border: 1px solid var(--border); color: var(--accent);
+    font-size: 0.72rem; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+    white-space: nowrap;
+  }
+  .btn-help:hover { background: rgba(232,193,74,0.1); }
+  .h2-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 
   .add-player-btn {
     background: transparent;
@@ -180,6 +187,7 @@
     white-space: nowrap; vertical-align: bottom;
   }
   table.scoreboard tbody tr:hover { background: rgba(255,255,255,0.03); cursor: pointer; }
+  table.scoreboard.no-interact tbody tr:hover { background: transparent; cursor: default; }
   table.scoreboard td.round-col { color: var(--muted); font-weight: 700; }
   table.scoreboard tfoot td {
     font-weight: 800; color: var(--accent-2); border-top: 2px solid var(--border); border-bottom: none;
@@ -203,6 +211,18 @@
 
   .footer-note { text-align: center; color: var(--muted); font-size: 0.75rem; margin-top: 20px; }
 
+  .live-tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 0.7rem; font-weight: 700; color: var(--danger);
+    background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3);
+    padding: 3px 10px; border-radius: 999px;
+  }
+  .live-tag .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--danger);
+    animation: live-pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
   @media (max-width: 480px) {
     .round-meta { justify-content: space-around; }
   }
@@ -213,6 +233,7 @@
   <header class="app-header">
     <h1>Up the River, <span>Down the River</span></h1>
     <p>Bid tracker &amp; scoreboard for the classic trick-taking game</p>
+    <p id="live-indicator" style="display:none; margin-top:8px;"></p>
   </header>
 
   <!-- SETUP SCREEN -->
@@ -237,15 +258,19 @@
           <input type="number" id="max-cards" min="1" max="13" />
         </div>
         <div class="field">
-          <label for="starting-dealer">Starting dealer</label>
-          <select id="starting-dealer"></select>
+          <label for="min-cards">Lowest deal you're going down to</label>
+          <input type="number" id="min-cards" min="1" max="13" value="1" />
         </div>
+      </div>
+      <div class="field">
+        <label for="starting-dealer">Starting dealer</label>
+        <select id="starting-dealer"></select>
       </div>
       <p class="phase-note" id="sequence-preview"></p>
     </div>
 
     <div class="panel">
-      <h2>Scoring Rule</h2>
+      <h2>Scoring Rule <button class="btn-help" id="help-btn-setup" type="button">📖 How scoring works</button></h2>
       <div class="field">
         <label for="scoring-mode">If bid is missed, players get…</label>
         <select id="scoring-mode">
@@ -274,7 +299,7 @@
 
   <!-- GAME SCREEN -->
   <div id="game-screen" style="display:none;">
-    <div class="top-actions">
+    <div class="top-actions" id="top-actions">
       <button class="btn-secondary btn-small" id="new-game-btn" type="button">↺ New Game</button>
       <button class="btn-danger btn-small" id="reset-game-btn" type="button">Reset Scores</button>
     </div>
@@ -282,11 +307,22 @@
     <div class="panel" id="round-panel"></div>
 
     <div class="panel">
-      <h2>Scoreboard</h2>
+      <h2>Scoreboard <span class="h2-actions">
+        <button class="btn-help" id="speak-btn" type="button">🔊 Speak</button>
+        <button class="btn-help" id="help-btn-game" type="button">📖 Scoring</button>
+      </span></h2>
       <div class="scoreboard-wrap">
         <table class="scoreboard" id="scoreboard-table"></table>
       </div>
       <p class="empty-state" id="scoreboard-empty" style="display:none;">No rounds scored yet.</p>
+    </div>
+  </div>
+
+  <!-- WAITING SCREEN (live viewers before the host starts a game) -->
+  <div id="waiting-screen" style="display:none;">
+    <div class="panel" style="text-align:center;">
+      <h2 style="justify-content:center;">⏳ Waiting for the Host</h2>
+      <p class="phase-note">The host hasn't started a game yet. This page updates automatically the moment they do — no need to refresh.</p>
     </div>
   </div>
 </div>
@@ -298,6 +334,16 @@
     <div class="modal-actions">
       <button class="btn-secondary" id="edit-cancel-btn" type="button">Cancel</button>
       <button class="btn-primary" id="edit-save-btn" type="button">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="help-modal">
+  <div class="modal">
+    <h3>How Scoring Works</h3>
+    <div id="help-modal-body"></div>
+    <div class="modal-actions">
+      <button class="btn-primary" id="help-close-btn" type="button" style="width:100%;">Got it</button>
     </div>
   </div>
 </div>
@@ -318,9 +364,41 @@
 
   var state = null; // full game state once started
 
+  // ---------- Live sharing (Claude artifact db capability, when available) ----------
+  var LIVE_PATH = 'game/state';
+  var liveDb = null;
+  var liveUser = null;
+  var isLiveOwner = true; // default: full editing (true outside the artifact runtime, or for the owner)
+  var pushLiveTimer = null;
+
+  function liveAvailable() {
+    return typeof window !== 'undefined' && !!window.claude && typeof window.claude.use === 'function';
+  }
+
+  function pushLive() {
+    if (!(liveDb && isLiveOwner && state)) return;
+    clearTimeout(pushLiveTimer);
+    pushLiveTimer = setTimeout(function () {
+      var snapshot = JSON.parse(JSON.stringify(state));
+      liveDb.doc(LIVE_PATH).set(snapshot).catch(function () { /* best effort */ });
+    }, 600);
+  }
+
+  function showLiveIndicator() {
+    var el = document.getElementById('live-indicator');
+    if (!el) return;
+    el.style.display = 'block';
+    if (isLiveOwner) {
+      el.innerHTML = '<span class="live-tag"><span class="dot"></span>Live — share this page from the menu for others to watch</span>';
+    } else {
+      el.innerHTML = '<span class="live-tag"><span class="dot"></span>Live view — read-only</span>';
+    }
+  }
+
   // ---------- Persistence ----------
   function save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+    pushLive();
   }
   function load() {
     try {
@@ -330,6 +408,14 @@
   }
   function clearSave() {
     try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+    if (liveDb && isLiveOwner) {
+      liveDb.doc(LIVE_PATH).delete().catch(function () { /* best effort */ });
+    }
+  }
+  function normalizeLoadedState(s) {
+    if (!s.tricksWon) s.tricksWon = s.players.map(function () { return null; });
+    if (!s.trump) s.trump = 'none';
+    return s;
   }
 
   // ---------- Setup screen ----------
@@ -340,6 +426,7 @@
     playerList: document.getElementById('player-list'),
     addPlayerBtn: document.getElementById('add-player-btn'),
     maxCards: document.getElementById('max-cards'),
+    minCards: document.getElementById('min-cards'),
     startingDealer: document.getElementById('starting-dealer'),
     sequencePreview: document.getElementById('sequence-preview'),
     scoringMode: document.getElementById('scoring-mode'),
@@ -348,11 +435,19 @@
     scoringNote: document.getElementById('scoring-note'),
     startGameBtn: document.getElementById('start-game-btn'),
     resumeNote: document.getElementById('resume-note'),
+    topActions: document.getElementById('top-actions'),
     newGameBtn: document.getElementById('new-game-btn'),
     resetGameBtn: document.getElementById('reset-game-btn'),
     roundPanel: document.getElementById('round-panel'),
     scoreboardTable: document.getElementById('scoreboard-table'),
     scoreboardEmpty: document.getElementById('scoreboard-empty'),
+    waitingScreen: document.getElementById('waiting-screen'),
+    speakBtn: document.getElementById('speak-btn'),
+    helpBtnSetup: document.getElementById('help-btn-setup'),
+    helpBtnGame: document.getElementById('help-btn-game'),
+    helpModal: document.getElementById('help-modal'),
+    helpModalBody: document.getElementById('help-modal-body'),
+    helpCloseBtn: document.getElementById('help-close-btn'),
     editModal: document.getElementById('edit-modal'),
     editModalTitle: document.getElementById('edit-modal-title'),
     editModalBody: document.getElementById('edit-modal-body'),
@@ -403,6 +498,25 @@
     updateSequencePreview();
   }
 
+  function getClampedCardRange() {
+    var n = setupPlayerNames.length;
+    var deckCap = Math.max(1, Math.floor(52 / n));
+
+    var max = parseInt(els.maxCards.value, 10) || 1;
+    if (max > deckCap) max = deckCap;
+    if (max < 1) max = 1;
+    els.maxCards.value = max;
+    els.maxCards.max = deckCap;
+
+    var min = parseInt(els.minCards.value, 10) || 1;
+    if (min < 1) min = 1;
+    if (min > max) min = max;
+    els.minCards.value = min;
+    els.minCards.max = max;
+
+    return { min: min, max: max };
+  }
+
   function refreshDealerOptions() {
     var current = els.startingDealer.value;
     els.startingDealer.innerHTML = '';
@@ -417,19 +531,17 @@
     }
   }
 
-  function buildSequence(maxCards) {
+  function buildSequence(maxCards, minCards) {
+    minCards = minCards || 1;
     var seq = [];
-    for (var i = maxCards; i >= 1; i--) seq.push(i);
-    for (var j = 2; j <= maxCards; j++) seq.push(j);
+    for (var i = maxCards; i >= minCards; i--) seq.push(i);
+    for (var j = minCards + 1; j <= maxCards; j++) seq.push(j);
     return seq;
   }
 
   function updateSequencePreview() {
-    var max = parseInt(els.maxCards.value, 10) || 1;
-    var n = setupPlayerNames.length;
-    var deckCap = Math.floor(52 / n);
-    if (max > deckCap) { max = deckCap; els.maxCards.value = max; }
-    var seq = buildSequence(max);
+    var range = getClampedCardRange();
+    var seq = buildSequence(range.max, range.min);
     els.sequencePreview.textContent =
       seq.length + ' rounds total: ' + seq.join(' → ') + ' cards per hand.';
   }
@@ -440,6 +552,7 @@
     renderPlayerList();
   });
   els.maxCards.addEventListener('input', updateSequencePreview);
+  els.minCards.addEventListener('input', updateSequencePreview);
 
   function updateScoringNote() {
     var mode = els.scoringMode.value;
@@ -464,10 +577,80 @@
   els.perTrick.addEventListener('input', updateScoringNote);
   updateScoringNote();
 
+  // ---------- Scoring cheat sheet ----------
+  var MODE_LABELS = {
+    zero: '0 points (standard)',
+    tricks: 'Points equal to tricks actually won',
+    penalty: 'Lose 1 point per trick off from bid',
+    hybrid: 'Hybrid: penalty if under, tricks if over'
+  };
+
+  function currentScoringConfig() {
+    if (state && state.scoring) return state.scoring;
+    return {
+      mode: els.scoringMode.value,
+      exactBonus: parseInt(els.exactBonus.value, 10) || 0,
+      perTrick: parseInt(els.perTrick.value, 10) || 0
+    };
+  }
+
+  function buildScoringCheatSheet(s) {
+    var bid = 3;
+    var examples = [
+      { label: 'Hit it exactly', tricks: bid, desc: 'bid ' + bid + ', won ' + bid },
+      { label: 'Won fewer than you bid', tricks: 1, desc: 'bid ' + bid + ', won 1' },
+      { label: 'Won more than you bid', tricks: 5, desc: 'bid ' + bid + ', won 5' }
+    ];
+    var ruleLine = s.exactBonus + (s.mode === 'hybrid' ? ' flat' : ' + ' + s.perTrick + ' per trick');
+    var html = '<p class="phase-note">Current rule: <b>' + escapeHtml(MODE_LABELS[s.mode] || s.mode) +
+      '</b><br>Exact-bid bonus: ' + ruleLine + '</p>';
+    html += '<table class="bid-table"><thead><tr><th>Example (bid ' + bid + ')</th><th style="text-align:center;">Score</th></tr></thead><tbody>';
+    examples.forEach(function (ex) {
+      var score = computeScore(s, bid, ex.tricks);
+      html += '<tr><td class="name-cell">' + ex.label + '<span class="cell-detail">' + ex.desc + '</span></td>' +
+        '<td style="text-align:center;"><span class="cell-score">' + (score >= 0 ? '+' : '') + score + '</span></td></tr>';
+    });
+    html += '</tbody></table>';
+    return html;
+  }
+
+  function openHelpModal() {
+    els.helpModalBody.innerHTML = buildScoringCheatSheet(currentScoringConfig());
+    els.helpModal.classList.add('open');
+  }
+  function closeHelpModal() {
+    els.helpModal.classList.remove('open');
+  }
+  els.helpBtnSetup.addEventListener('click', openHelpModal);
+  els.helpBtnGame.addEventListener('click', openHelpModal);
+  els.helpCloseBtn.addEventListener('click', closeHelpModal);
+  els.helpModal.addEventListener('click', function (e) {
+    if (e.target === els.helpModal) closeHelpModal();
+  });
+
+  // ---------- Speak scores aloud ----------
+  function speakScores() {
+    if (!window.speechSynthesis) {
+      alert('Spoken scores are not supported in this browser.');
+      return;
+    }
+    var totals = totalsThroughHistory();
+    var parts = state.players.map(function (p, i) {
+      var t = totals[i];
+      return p.name + ' has ' + t + ' point' + (Math.abs(t) === 1 ? '' : 's');
+    });
+    var utterance = new SpeechSynthesisUtterance(parts.join('. '));
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  }
+  els.speakBtn.addEventListener('click', speakScores);
+  if (!('speechSynthesis' in window)) {
+    els.speakBtn.style.display = 'none';
+  }
+
   function startGame() {
-    var n = setupPlayerNames.length;
-    var maxCards = parseInt(els.maxCards.value, 10) || defaultMaxCards(n);
-    var sequence = buildSequence(maxCards);
+    var range = getClampedCardRange();
+    var sequence = buildSequence(range.max, range.min);
     var startingDealer = parseInt(els.startingDealer.value, 10) || 0;
 
     state = {
@@ -500,8 +683,7 @@
     return (state.startingDealer + roundIndex) % n;
   }
 
-  function scoreFor(bid, tricks) {
-    var s = state.scoring;
+  function computeScore(s, bid, tricks) {
     if (s.mode === 'hybrid') {
       if (bid === tricks) return s.exactBonus;
       return tricks < bid ? -(bid - tricks) : tricks;
@@ -514,6 +696,10 @@
       case 'penalty': return -Math.abs(bid - tricks);
       default: return 0;
     }
+  }
+
+  function scoreFor(bid, tricks) {
+    return computeScore(state.scoring, bid, tricks);
   }
 
   function totalsThroughHistory() {
@@ -602,6 +788,19 @@
     document.getElementById('confirm-bids-btn').disabled = !allFilled;
   }
 
+  function wireSequentialNav(inputs) {
+    inputs.forEach(function (inp, idx) {
+      inp.addEventListener('focus', function () { inp.select(); });
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          var next = inputs[idx + 1];
+          if (next) next.focus(); else inp.blur();
+        }
+      });
+    });
+  }
+
   function wireBiddingPhase(cards) {
     var inputs = document.querySelectorAll('.bid-input');
     inputs.forEach(function (inp) {
@@ -613,6 +812,7 @@
         updateBidSumLine(cards);
       });
     });
+    wireSequentialNav(inputs);
     updateBidSumLine(cards);
     document.getElementById('confirm-bids-btn').addEventListener('click', function () {
       if (state.bids.every(function (b) { return b !== null; })) {
@@ -670,6 +870,7 @@
         updateTricksSumLine(cards);
       });
     });
+    wireSequentialNav(inputs);
     updateTricksSumLine(cards);
 
     document.getElementById('back-to-bids-btn').addEventListener('click', function () {
@@ -719,7 +920,49 @@
     els.roundPanel.innerHTML = html;
   }
 
-  function renderScoreboard() {
+  function renderRoundPanelReadOnly() {
+    var totalRounds = state.sequence.length;
+    if (state.currentRound >= totalRounds) {
+      renderGameOverPanel();
+      return;
+    }
+    var cards = state.sequence[state.currentRound];
+    var dealer = dealerForRound(state.currentRound);
+    var trumpInfo = SUITS.filter(function (s) { return s.v === state.trump; })[0] || SUITS[0];
+
+    var html = '<div class="round-meta">';
+    html += '<div class="stat"><div class="n">' + (state.currentRound + 1) + ' / ' + totalRounds + '</div><div class="l">Round</div></div>';
+    html += '<div class="stat"><div class="n">' + cards + '</div><div class="l">Cards</div></div>';
+    html += '<div class="stat"><div class="n">' + escapeHtml(state.players[dealer].name) + '</div><div class="l">Dealer</div></div>';
+    html += '<div class="trump-select"><label style="margin:0;">Trump</label><b style="color:var(--ink);">' + escapeHtml(trumpInfo.label) + '</b></div>';
+    html += '</div>';
+
+    if (state.phase === 'bidding') {
+      html += '<h2 style="margin-bottom:10px;">Bids <span class="badge">Before play</span></h2>';
+      html += '<table class="bid-table"><thead><tr><th>Player</th><th style="text-align:center;">Bid</th></tr></thead><tbody>';
+      state.players.forEach(function (p, i) {
+        html += '<tr><td class="name-cell"><span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + p.color + ';"></span>' +
+          escapeHtml(p.name) + (i === dealer ? ' <span class="dealer-tag">DEALER</span>' : '') + '</td>' +
+          '<td style="text-align:center;">' + (state.bids[i] === null ? '<span class="cell-detail">—</span>' : state.bids[i]) + '</td></tr>';
+      });
+      html += '</tbody></table>';
+    } else {
+      html += '<h2 style="margin-bottom:10px;">Tricks Won <span class="badge">After play</span></h2>';
+      html += '<table class="bid-table"><thead><tr><th>Player</th><th style="text-align:center;">Bid</th><th style="text-align:center;">Won</th></tr></thead><tbody>';
+      state.players.forEach(function (p, i) {
+        html += '<tr><td class="name-cell"><span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + p.color + ';"></span>' +
+          escapeHtml(p.name) + (i === dealer ? ' <span class="dealer-tag">DEALER</span>' : '') + '</td>' +
+          '<td style="text-align:center;color:var(--muted);font-weight:700;">' + state.bids[i] + '</td>' +
+          '<td style="text-align:center;">' + (state.tricksWon[i] === null ? '<span class="cell-detail">—</span>' : state.tricksWon[i]) + '</td></tr>';
+      });
+      html += '</tbody></table>';
+    }
+    html += '<p class="phase-note" style="margin-top:12px;">🔴 Live — only the host can enter bids and scores.</p>';
+    els.roundPanel.innerHTML = html;
+  }
+
+  function renderScoreboard(interactive) {
+    if (interactive === undefined) interactive = true;
     var totals = totalsThroughHistory();
     if (state.history.length === 0) {
       els.scoreboardTable.innerHTML = '';
@@ -749,12 +992,15 @@
     html += '</tr></tfoot>';
 
     els.scoreboardTable.innerHTML = html;
+    els.scoreboardTable.classList.toggle('no-interact', !interactive);
 
-    els.scoreboardTable.querySelectorAll('tbody tr').forEach(function (tr) {
-      tr.addEventListener('click', function () {
-        openEditModal(parseInt(tr.dataset.hidx, 10));
+    if (interactive) {
+      els.scoreboardTable.querySelectorAll('tbody tr').forEach(function (tr) {
+        tr.addEventListener('click', function () {
+          openEditModal(parseInt(tr.dataset.hidx, 10));
+        });
       });
-    });
+    }
   }
 
   // ---------- Edit past round modal ----------
@@ -779,6 +1025,7 @@
 
     els.editModalBody.innerHTML = html;
     els.editModal.classList.add('open');
+    wireSequentialNav(els.editModalBody.querySelectorAll('input[type="number"]'));
 
     document.getElementById('delete-round-btn').addEventListener('click', function () {
       if (confirm('Delete round ' + (round.roundIndex + 1) + '? This cannot be undone.')) {
@@ -839,14 +1086,26 @@
 
   function showGameScreen() {
     els.setupScreen.style.display = 'none';
+    els.waitingScreen.style.display = 'none';
     els.gameScreen.style.display = 'block';
-    renderRoundPanel();
-    renderScoreboard();
+    els.topActions.style.display = isLiveOwner ? 'flex' : 'none';
+    if (isLiveOwner) { renderRoundPanel(); } else { renderRoundPanelReadOnly(); }
+    renderScoreboard(isLiveOwner);
+    if (liveDb) showLiveIndicator();
   }
 
   function showSetupScreen() {
     els.setupScreen.style.display = 'block';
+    els.waitingScreen.style.display = 'none';
     els.gameScreen.style.display = 'none';
+    if (liveDb) showLiveIndicator();
+  }
+
+  function showWaitingScreen() {
+    els.setupScreen.style.display = 'none';
+    els.gameScreen.style.display = 'none';
+    els.waitingScreen.style.display = 'block';
+    if (liveDb) showLiveIndicator();
   }
 
   els.newGameBtn.addEventListener('click', function () {
@@ -873,17 +1132,58 @@
   });
 
   // ---------- Init ----------
-  var saved = load();
-  if (saved && saved.players && saved.sequence) {
-    state = saved;
-    // backfill in case of older saves missing fields
-    if (!state.tricksWon) state.tricksWon = state.players.map(function () { return null; });
-    if (!state.trump) state.trump = 'none';
-    showGameScreen();
-  } else {
-    renderPlayerList();
-    showSetupScreen();
+  function initLocal() {
+    var saved = load();
+    if (saved && saved.players && saved.sequence) {
+      state = normalizeLoadedState(saved);
+      showGameScreen();
+    } else {
+      renderPlayerList();
+      showSetupScreen();
+    }
   }
+
+  function applyLiveSnapshot(snap) {
+    if (snap.exists && snap.data() && snap.data().players && snap.data().sequence) {
+      state = normalizeLoadedState(snap.data());
+      showGameScreen();
+    } else {
+      state = null;
+      if (isLiveOwner) {
+        renderPlayerList();
+        showSetupScreen();
+      } else {
+        showWaitingScreen();
+      }
+    }
+  }
+
+  function initApp() {
+    if (!liveAvailable()) { initLocal(); return; }
+
+    window.claude.use('db').then(function (db) {
+      if (!db) { initLocal(); return; }
+      liveDb = db;
+
+      var ready = window.claude.use('user').catch(function () { return null; });
+      ready.then(function (user) {
+        liveUser = user;
+        var ownerCheck = user ? user.isOwner().catch(function () { return true; }) : Promise.resolve(true);
+        return ownerCheck;
+      }).then(function (owner) {
+        isLiveOwner = owner;
+        liveDb.doc(LIVE_PATH).onSnapshot(applyLiveSnapshot, function () {
+          // Terminal db error: fall back to local-only behavior.
+          liveDb = null;
+          initLocal();
+        });
+      });
+    }).catch(function () {
+      initLocal();
+    });
+  }
+
+  initApp();
 })();
 </script>
 </body>
