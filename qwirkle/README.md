@@ -1,36 +1,54 @@
 # Qwirkle — Live Scorekeeper
 
-A single self-contained `index.html` (no build step, no dependencies) for scoring
-the tile game Qwirkle move by move, with a live leaderboard.
+Everyone at the table opens the link on their own phone, types their name, and joins a lobby.
+Once everyone is in, anyone taps **Start the game**. Every phone then switches to the live scoring page.
 
 Once merged to `main`, GitHub Pages serves it at
 **https://joshruhlin-cyber.github.io/Ruhlin-applications/qwirkle/**
 
-## How scoring works in the app
+## One-time setup (online play)
 
-- Each move starts at **2**, the smallest score a placement can earn
-  (any line you form has at least 2 tiles).
-- **− / +** buttons tick the score down or up. Press and hold to repeat.
-  You can also tap the big number and type it.
-- **QWIRKLE!** sets the move to **12** (6 tiles + 6 bonus). Then you can
-  use + for any other lines that move scored. Tap it again for a double Qwirkle (+12 more).
-- **Swapped tiles (0)** logs a 0-point turn for a player who traded tiles instead of playing.
-- **Went out +6** adds the bonus for the first player to empty their hand and ends the game.
-- Turns rotate automatically. Use "Not X?" or tap a player on the leaderboard
-  to change whose turn it is.
-- **Undo last turn** puts that move back in the scorer so you can fix it.
-  Tap any move in the turn log to edit or delete it.
+Online play uses the same Supabase project as Step Squad (`config.js` is already filled in).
+Before the first game:
+
+1. Open the Supabase project → **SQL Editor**.
+2. Paste in all of [`supabase/schema.sql`](./supabase/schema.sql) and click **Run**.
+
+That adds one table (`qwirkle_games`) and two functions. It doesn't touch any Step Squad tables.
+Until it's run, "Create a new game" shows an error. If `config.js` is blank or Supabase can't load,
+the app falls back to **single-phone mode**: add everyone in the lobby and pass the phone around.
+
+## How a game works
+
+1. **Create**: one person enters their name and taps *Create a new game*. They get a 5-letter code,
+   a QR code, and a share link (`…/qwirkle/?g=CODE`).
+2. **Join**: everyone else opens the link or scans the QR code (or types the code) and enters their name.
+   They appear in everyone's lobby live. Someone without a phone can be added from any phone.
+   Pick who goes first (the player with the most tiles to play).
+3. **Start**: anyone in the game taps *Start the game*, and all phones move to the scoring page.
+4. **Score**: on your turn, your phone shows the scorer and buzzes. Everyone else sees
+   "Sam is up — counting 7…", and the number updates as you tap.
+   - Each move starts at **2**. Use **− / +** (hold to repeat), or tap the number to type it.
+   - **QWIRKLE!** sets the move to **12**. Use + for any other lines that move scored. Tap again for a double (+12).
+   - **Swapped tiles (0)** logs a 0-point turn.
+   - **Went out +6** adds the bonus for emptying your hand and ends the game.
+   - If someone's phone is asleep, another player can tap *Enter Sam's score from this phone*.
+5. The leaderboard re-ranks with animation after each move. Qwirkles pop up on every phone.
+   **Undo last turn** and tapping a move in the turn log work from any player's phone.
+6. At the end: **Rematch** (same players) or **Back to the lobby** (change players).
+
+Reloading or reopening the link drops you straight back into your game. The phone remembers your seat.
+If you switch phones, join with the same name to reclaim your seat.
+Anyone who joins after the start watches the live leaderboard (read-only).
 
 ## Architecture
 
-Same pattern as [`up-the-river/`](../up-the-river):
-
-- In a plain browser, state is saved to `localStorage`, so a refresh doesn't lose the game.
-- When published as a Claude artifact with `db` + `user` capabilities, the whole
-  game state syncs to the shared db document `game/state`. The owner gets the full UI.
-  Everyone else gets a read-only live view. It shows whose turn it is and the score
-  being counted for the current move, updating as the host taps. New turns pop in on
-  the leaderboard, and Qwirkles get a celebration. The host ignores echoes of its own
-  writes, so a snapshot never overwrites what the host is in the middle of entering.
-- To publish as an artifact, strip the outer `<!doctype>/<html>/<head>/<body>`
-  wrapper, as described in `up-the-river/README.md`.
+- Single `index.html` plus `config.js`, with no build step. supabase-js and qrcodejs load from CDNs.
+- Each game is one row in `qwirkle_games` (`code`, `state` JSON, `version`).
+  Everyone can read rows. Writes go only through `qwirkle_create` and `qwirkle_save`.
+  `qwirkle_save` is a compare-and-swap on `version`: if two phones save at once,
+  the loser re-reads and re-applies its change, so simultaneous joins can't overwrite each other.
+- Live updates use Supabase Realtime (`postgres_changes` on that row). An 8-second poll and a
+  refresh when the page becomes visible cover phones that slept.
+- No accounts. Anyone with a game's code can join or edit that game, which is fine for game night.
+  Games untouched for 30 days are deleted.

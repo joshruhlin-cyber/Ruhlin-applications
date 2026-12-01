@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0d0e12" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Qwirkle Scorekeeper</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -26,6 +28,7 @@
     --danger: #f87171;
     --rainbow: linear-gradient(100deg, var(--red), var(--orange), var(--yellow), var(--green), var(--blue), var(--purple));
   }
+  [hidden] { display: none !important; }
   html { background: var(--bg); }
   body {
     font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -48,9 +51,7 @@
   }
   .tile svg { width: 18px; height: 18px; }
   header.app-header h1 { font-size: clamp(1.5rem, 6vw, 2.1rem); font-weight: 900; letter-spacing: -0.5px; }
-  header.app-header h1 span {
-    background: var(--rainbow); -webkit-background-clip: text; background-clip: text; color: transparent;
-  }
+  header.app-header h1 span { background: var(--rainbow); -webkit-background-clip: text; background-clip: text; color: transparent; }
   header.app-header p { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
 
   /* ---------- Panels & controls ---------- */
@@ -67,10 +68,14 @@
   label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
   input[type="number"], input[type="text"], select {
     width: 100%; background: #0f1117; border: 1px solid var(--border); border-radius: 9px;
-    color: var(--ink); padding: 10px 11px; font-size: 1rem;
+    color: var(--ink); padding: 11px 12px; font-size: 1rem; font-family: inherit;
   }
   input:focus, select:focus { outline: none; border-color: var(--blue); }
   .field { margin-bottom: 12px; }
+  .code-input { text-transform: uppercase; letter-spacing: 4px; font-weight: 800; text-align: center; font-size: 1.2rem !important; }
+  .inline { display: flex; gap: 8px; }
+  .inline input { flex: 1; min-width: 0; }
+  .inline button { flex-shrink: 0; }
 
   button {
     cursor: pointer; border: none; border-radius: 11px; padding: 11px 18px;
@@ -85,37 +90,60 @@
   .btn-secondary { background: transparent; border: 1px solid var(--border); }
   .btn-secondary:hover { background: rgba(255,255,255,0.05); }
   .btn-danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
-  .btn-danger:hover { background: rgba(248,113,113,0.1); }
   .btn-small { padding: 7px 12px; font-size: 0.8rem; }
   .btn-help {
     background: transparent; border: 1px solid var(--border); color: var(--accent);
     font-size: 0.72rem; font-weight: 700; padding: 5px 10px; border-radius: 999px; white-space: nowrap;
   }
   .btn-help:hover { background: rgba(250,204,21,0.08); }
+  .btn-x { background: transparent; color: var(--muted); padding: 4px 8px; font-size: 1.1rem; }
 
-  .player-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
-  .player-row { display: flex; align-items: center; gap: 8px; }
-  .player-row input { flex: 1; }
   .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
-  .add-player-btn { background: transparent; border: 1px dashed var(--border); color: var(--muted); width: 100%; padding: 9px; }
-
-  .top-actions { display: flex; gap: 10px; margin-bottom: 14px; }
-  .top-actions button { flex: 1; }
-
+  .you-tag {
+    font-size: 0.6rem; font-weight: 900; letter-spacing: 0.5px; padding: 2px 7px; border-radius: 999px;
+    border: 1px solid var(--muted); color: var(--muted); flex-shrink: 0;
+  }
   .note {
     font-size: 0.84rem; color: var(--muted); line-height: 1.45;
     background: rgba(255,255,255,0.03); border-radius: 9px; padding: 10px 12px;
   }
   .note b { color: var(--ink); }
+  .divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.78rem; margin: 16px 0; }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* ---------- Lobby ---------- */
+  .code-box { text-align: center; margin-bottom: 14px; }
+  .code-box .l { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .code-box .code { font-size: 2.6rem; font-weight: 900; letter-spacing: 8px; margin: 2px 0 10px; padding-left: 8px; }
+  .qr { display: inline-block; background: #fff; padding: 10px; border-radius: 12px; margin-bottom: 10px; }
+  .qr img, .qr canvas { display: block; }
+  .share-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .lobby-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .lobby-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--panel-2);
+    animation: slide-in 0.35s ease-out;
+  }
+  .lobby-row .nm { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lobby-row .seat { color: var(--muted); font-size: 0.75rem; width: 18px; text-align: center; }
+  @keyframes slide-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  .waiting { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: 0.82rem; margin: 4px 0 12px; }
+  .waiting .ldot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); animation: live-pulse 1.4s ease-in-out infinite; }
+
+  /* ---------- Game top bar ---------- */
+  .topbar { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .topbar .game-chip {
+    flex: 1; display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--muted);
+  }
+  .topbar .game-chip b { color: var(--ink); letter-spacing: 2px; }
 
   /* ---------- Turn panel ---------- */
   .turn-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
   .turn-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .turn-who .dot { width: 16px; height: 16px; box-shadow: 0 0 12px currentColor; }
   .turn-who .l { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
-  .turn-who .name { font-size: 1.35rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .turn-who .name { font-size: 1.35rem; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .panel.my-turn { border-color: var(--pc); box-shadow: 0 0 0 1px var(--pc), 0 6px 26px rgba(0,0,0,0.4); }
 
-  [hidden] { display: none !important; }
   .player-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 14px; }
   .chip {
     display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 0.85rem;
@@ -146,7 +174,7 @@
     letter-spacing: 1px; padding: 14px; border-radius: 14px; position: relative;
     text-shadow: 0 2px 4px rgba(0,0,0,0.55); box-shadow: 0 4px 16px rgba(168,85,247,0.25);
   }
-  .qwirkle-btn small { font-size: 0.85rem; font-weight: 800; opacity: 0.95; margin-left: 6px; }
+  .qwirkle-btn small { font-size: 0.85rem; font-weight: 800; margin-left: 6px; }
   .qwirkle-btn .qcount {
     position: absolute; top: -8px; right: -6px; background: #fff; color: #111; text-shadow: none;
     font-size: 0.78rem; font-weight: 900; border-radius: 999px; padding: 3px 9px; display: none;
@@ -157,14 +185,14 @@
   .btn-row button { flex: 1; font-size: 0.85rem; padding: 10px 8px; }
   .btn-toggle { background: transparent; border: 1px solid var(--border); }
   .btn-toggle[aria-pressed="true"] { background: rgba(250,204,21,0.14); border-color: var(--accent); color: var(--accent); }
-  .reset-link {
+  .link-btn {
     display: block; margin: 10px auto 0; background: none; border: none; color: var(--muted);
     font-size: 0.78rem; font-weight: 600; padding: 4px 8px; text-decoration: underline;
   }
 
   .viewer-score { text-align: center; padding: 6px 0 4px; }
-  .viewer-score .big { font-size: 3.6rem; font-weight: 900; font-variant-numeric: tabular-nums; }
-  .viewer-score .l { color: var(--muted); font-size: 0.82rem; }
+  .viewer-score .big { font-size: 3.6rem; font-weight: 900; font-variant-numeric: tabular-nums; transition: color 0.2s; }
+  .viewer-score .l { color: var(--muted); font-size: 0.82rem; min-height: 1.2em; }
 
   /* ---------- Leaderboard ---------- */
   .lb-summary { font-size: 0.8rem; color: var(--muted); margin: -4px 0 12px; }
@@ -174,9 +202,7 @@
     background: var(--panel-2); border: 1px solid transparent; position: relative;
   }
   .lb-row.is-up { border-color: var(--pc, var(--border)); box-shadow: 0 0 0 1px var(--pc, transparent) inset; }
-  .lb-row.interactive { cursor: pointer; }
   .rank { width: 26px; text-align: center; font-weight: 900; font-size: 1.1rem; color: var(--muted); flex-shrink: 0; }
-  .lb-row.leader .rank { color: var(--accent); }
   .lb-main { flex: 1; min-width: 0; }
   .lb-name { display: flex; align-items: center; gap: 7px; font-weight: 700; min-width: 0; }
   .lb-name .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -214,6 +240,7 @@
   .log-row .tags { font-size: 0.7rem; color: var(--accent); font-weight: 800; white-space: nowrap; }
   .log-row .pts { font-weight: 900; min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
   .empty-state { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 14px 0; }
+  .footer-note { text-align: center; color: var(--muted); font-size: 0.75rem; margin-top: 12px; }
 
   /* ---------- Modals ---------- */
   .modal-backdrop {
@@ -234,13 +261,10 @@
   .check-row { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; margin-top: 10px; color: var(--ink); }
   .check-row input { width: 18px; height: 18px; }
 
-  /* ---------- Celebration ---------- */
-  .celebrate {
-    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-    pointer-events: none; z-index: 200;
-  }
+  /* ---------- Celebration, toast ---------- */
+  .celebrate { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 200; }
   .celebrate span {
-    font-size: clamp(2.6rem, 14vw, 5.5rem); font-weight: 900; letter-spacing: 2px;
+    font-size: clamp(2.6rem, 14vw, 5.5rem); font-weight: 900; letter-spacing: 2px; text-align: center;
     background: var(--rainbow); -webkit-background-clip: text; background-clip: text; color: transparent;
     filter: drop-shadow(0 4px 18px rgba(0,0,0,0.7));
     animation: celebrate 1.3s cubic-bezier(.2,1.4,.4,1) forwards;
@@ -251,14 +275,13 @@
     70% { transform: scale(1) rotate(0); opacity: 1; }
     100% { transform: scale(1.3); opacity: 0; }
   }
-
-  .live-tag {
-    display: inline-flex; align-items: center; gap: 5px; font-size: 0.7rem; font-weight: 700; color: var(--danger);
-    background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); padding: 3px 10px; border-radius: 999px;
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 300;
+    background: #2a2f3d; border: 1px solid var(--border); color: var(--ink); font-size: 0.88rem;
+    padding: 10px 16px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.5); max-width: calc(100% - 32px);
   }
-  .live-tag .ldot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); animation: live-pulse 1.4s ease-in-out infinite; }
+  .toast.err { border-color: var(--danger); }
   @keyframes live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-  .footer-note { text-align: center; color: var(--muted); font-size: 0.75rem; margin-top: 16px; }
 
   .winner { text-align: center; padding: 6px 0 4px; }
   .winner .trophy { font-size: 2.6rem; }
@@ -274,42 +297,92 @@
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
 </style>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
 <div class="wrap">
   <header class="app-header">
     <div class="tiles" id="header-tiles" aria-hidden="true"></div>
     <h1><span>Qwirkle</span> Scorekeeper</h1>
-    <p>Live leaderboard — score every move as you play</p>
-    <p id="live-indicator" style="display:none; margin-top:8px;"></p>
+    <p>Live leaderboard — everyone scores from their own phone</p>
   </header>
 
-  <!-- SETUP SCREEN -->
-  <div id="setup-screen">
+  <!-- HOME: enter your name, create or join -->
+  <div id="home-screen" hidden>
     <div class="panel">
-      <h2>New Game <button class="btn-help" id="help-btn-setup" type="button">📖 How scoring works</button></h2>
       <div class="field">
-        <label for="player-count">Number of players (2–6)</label>
-        <input type="number" id="player-count" min="2" max="6" value="4" inputmode="numeric" />
+        <label for="name-input">Your name</label>
+        <input type="text" id="name-input" maxlength="20" autocomplete="nickname" placeholder="e.g. Josh" />
       </div>
-      <div class="player-list" id="player-list"></div>
-      <button class="add-player-btn" id="add-player-btn" type="button">+ Add player</button>
-    </div>
-    <div class="panel">
-      <div class="field" style="margin-bottom:10px;">
-        <label for="first-player">Who goes first?</label>
-        <select id="first-player"></select>
+
+      <div id="join-invite" hidden>
+        <p class="note" style="margin-bottom:12px;">You're joining game <b id="join-invite-code"></b>.</p>
+        <button class="btn-primary" id="join-invite-btn" type="button">Join game</button>
+        <button class="link-btn" id="not-this-game-btn" type="button">Start or join a different game</button>
       </div>
-      <p class="note">Tip: the player who can play the <b>most tiles</b> on the opening move goes first. Turns then rotate in the order listed above.</p>
+
+      <div id="home-choices">
+        <button class="btn-primary" id="create-btn" type="button">Create a new game</button>
+        <div id="join-by-code">
+          <div class="divider">or join a friend's game</div>
+          <div class="inline">
+            <input type="text" id="code-input" class="code-input" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="CODE" />
+            <button class="btn-secondary" id="join-code-btn" type="button">Join</button>
+          </div>
+        </div>
+      </div>
+      <div id="rejoin-box" hidden style="margin-top:14px;">
+        <button class="btn-secondary" id="rejoin-btn" type="button" style="width:100%;"></button>
+      </div>
     </div>
-    <button class="btn-primary" id="start-game-btn" type="button">Start Game</button>
+    <p class="note" id="offline-note" hidden>
+      <b>Single-phone mode.</b> Online play isn't connected, so the game lives on this phone only.
+      After you create it, add everyone's names in the lobby and pass the phone around.
+    </p>
+    <div style="text-align:center;margin-top:12px;"><button class="btn-help" id="help-btn-home" type="button">📖 How Qwirkle scoring works</button></div>
   </div>
 
-  <!-- GAME SCREEN -->
-  <div id="game-screen" style="display:none;">
-    <div class="top-actions" id="top-actions">
-      <button class="btn-secondary btn-small" id="new-game-btn" type="button">↺ New Game</button>
-      <button class="btn-danger btn-small" id="reset-game-btn" type="button">Reset Scores</button>
+  <!-- LOBBY: wait for everyone, then start -->
+  <div id="lobby-screen" hidden>
+    <div class="panel" id="invite-panel">
+      <div class="code-box">
+        <div class="l">Game code</div>
+        <div class="code" id="lobby-code"></div>
+        <div id="lobby-qr-wrap"><div class="qr" id="lobby-qr"></div></div>
+        <div class="share-row">
+          <button class="btn-secondary btn-small" id="share-btn" type="button">📤 Share invite link</button>
+          <button class="btn-secondary btn-small" id="copy-btn" type="button">🔗 Copy link</button>
+        </div>
+      </div>
+      <p class="note">Everyone opens the link (or scans the code), types their name, and pops up below.</p>
+    </div>
+
+    <div class="panel">
+      <h2>Players <span class="h2-actions" id="lobby-count"></span></h2>
+      <div class="lobby-list" id="lobby-list"></div>
+      <div class="waiting" id="lobby-waiting"><span class="ldot"></span>Waiting for players to join…</div>
+      <div class="inline" style="margin-bottom:14px;">
+        <input type="text" id="add-local-input" maxlength="20" placeholder="Player without a phone" />
+        <button class="btn-secondary" id="add-local-btn" type="button">Add</button>
+      </div>
+      <div class="field">
+        <label for="first-select">Who goes first? (most tiles on the opening move)</label>
+        <select id="first-select"></select>
+      </div>
+      <button class="btn-primary" id="start-btn" type="button">Start the game</button>
+      <p class="footer-note" id="start-hint"></p>
+    </div>
+    <div style="text-align:center;"><button class="link-btn" id="lobby-leave-btn" type="button">Leave this game</button></div>
+  </div>
+
+  <!-- GAME: live scoring -->
+  <div id="game-screen" hidden>
+    <div class="topbar">
+      <div class="game-chip">Game <b id="game-code"></b></div>
+      <button class="btn-help" id="invite-btn" type="button">📤 Invite</button>
+      <button class="btn-help" id="leave-btn" type="button">Leave</button>
     </div>
 
     <div class="panel" id="turn-panel"></div>
@@ -332,13 +405,7 @@
     </div>
   </div>
 
-  <!-- WAITING SCREEN (live viewers before the host starts a game) -->
-  <div id="waiting-screen" style="display:none;">
-    <div class="panel" style="text-align:center;">
-      <h2 style="justify-content:center;">⏳ Waiting for the Host</h2>
-      <p class="note">The host hasn't started a game yet. This page updates automatically the moment they do.</p>
-    </div>
-  </div>
+  <div id="loading-screen" class="empty-state">Loading…</div>
 </div>
 
 <div class="modal-backdrop" id="edit-modal">
@@ -352,6 +419,19 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="invite-modal">
+  <div class="modal" style="text-align:center;">
+    <h3>Invite to game <span id="invite-modal-code"></span></h3>
+    <div class="qr" id="invite-qr"></div>
+    <p class="note" style="margin:6px 0 12px;">The game has already started. Anyone who joins now can watch the live leaderboard.</p>
+    <div class="share-row">
+      <button class="btn-secondary btn-small" id="invite-share-btn" type="button">📤 Share link</button>
+      <button class="btn-secondary btn-small" id="invite-copy-btn" type="button">🔗 Copy link</button>
+    </div>
+    <div class="modal-actions"><button class="btn-primary" id="invite-close-btn" type="button">Done</button></div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="help-modal">
   <div class="modal">
     <h3>How Qwirkle Scoring Works</h3>
@@ -359,13 +439,11 @@
       <li>Every tile you place has to join a line, and you score <b>1 point per tile</b> in each line you made or added to. That includes tiles that were already on the board.</li>
       <li>If a tile sits in <b>two lines</b> (a row and a column), it counts in both.</li>
       <li>Every scoring move makes a line of at least 2 tiles, so a move is worth <b>at least 2 points</b>. That's why each turn starts at 2.</li>
-      <li>A <b>Qwirkle</b> is a line of all 6 (every colour of one shape, or every shape of one colour). It scores the 6 tiles plus a 6-point bonus, so <b>12</b>. Tap QWIRKLE, then use + to add any other line you scored on that move. Tap it again for a double Qwirkle.</li>
+      <li>A <b>Qwirkle</b> is a line of all 6 (every colour of one shape, or every shape of one colour). It scores the 6 tiles plus a 6-point bonus, so <b>12</b>. Tap QWIRKLE, then use + for any other line you scored that move. Tap it again for a double Qwirkle.</li>
       <li>If you <b>swap tiles</b> instead of playing, you score <b>0</b> for that turn.</li>
       <li>The first player to <b>use up all their tiles</b> once the bag is empty gets <b>+6</b>, and the game ends. Turn on “Went out” for that last move.</li>
     </ul>
-    <div class="modal-actions">
-      <button class="btn-primary" id="help-close-btn" type="button">Got it</button>
-    </div>
+    <div class="modal-actions"><button class="btn-primary" id="help-close-btn" type="button">Got it</button></div>
   </div>
 </div>
 
@@ -373,19 +451,24 @@
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'qwirkle_scorekeeper_state_v1';
-  var PLAYER_COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#facc15', '#a855f7', '#f97316'];
-  var TILE_COLORS = ['#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7'];
-  var START_SCORE = 2;
-  var QWIRKLE_POINTS = 12;
-  var OUT_BONUS = 6;
-  var MAX_TURN = 999;
-  var MIN_PLAYERS = 2, MAX_PLAYERS = 6;
+  // ---------- Constants ----------
+  const CFG = window.QWIRKLE_CONFIG || {};
+  const PLAYER_COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#facc15', '#a855f7', '#f97316'];
+  const TILE_COLORS = ['#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7'];
+  const START_SCORE = 2, QWIRKLE_POINTS = 12, OUT_BONUS = 6, MAX_TURN = 999, MAX_PLAYERS = 6;
+  const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const LS = { name: 'qwirkle_name_v2', mine: 'qwirkle_mine_v2', last: 'qwirkle_last_v2' };
 
-  var state = null;
+  const $ = (id) => document.getElementById(id);
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } };
+  const randId = (n, chars) => { let s = ''; const c = chars || 'abcdefghijkmnpqrstuvwxyz23456789'; for (let i = 0; i < n; i++) s += c[Math.floor(Math.random() * c.length)]; return s; };
 
   // ---------- Decorative header tiles ----------
-  var SHAPES = [
+  const SHAPES = [
     '<circle cx="12" cy="12" r="8"/>',
     '<rect x="4.5" y="4.5" width="15" height="15"/>',
     '<polygon points="12,2.5 21.5,12 12,21.5 2.5,12"/>',
@@ -393,664 +476,860 @@
     '<circle cx="12" cy="6.8" r="4.6"/><circle cx="12" cy="17.2" r="4.6"/><circle cx="6.8" cy="12" r="4.6"/><circle cx="17.2" cy="12" r="4.6"/>',
     '<polygon points="12,1 14,7.2 19.8,4.2 16.8,10 23,12 16.8,14 19.8,19.8 14,16.8 12,23 10,16.8 4.2,19.8 7.2,14 1,12 7.2,10 4.2,4.2 10,7.2"/>'
   ];
-  document.getElementById('header-tiles').innerHTML = SHAPES.map(function (s, i) {
-    return '<span class="tile"><svg viewBox="0 0 24 24" fill="' + TILE_COLORS[i] + '">' + s + '</svg></span>';
-  }).join('');
+  $('header-tiles').innerHTML = SHAPES.map((s, i) => '<span class="tile"><svg viewBox="0 0 24 24" fill="' + TILE_COLORS[i] + '">' + s + '</svg></span>').join('');
 
-  // ---------- Live sharing (Claude artifact db capability, when available) ----------
-  var LIVE_PATH = 'game/state';
-  var liveDb = null;
-  var isLiveOwner = true;
-  var pushLiveTimer = null;
-  var seenTurnCount = null; // for viewers: detect newly-arrived turns
+  // ---------- Backends ----------
+  // Both expose: create(code, state) -> version|null (null = code taken), load(code) -> {state, version}|null,
+  // save(code, version, state) -> newVersion|null (null = someone else saved first), subscribe(code, cb), unsubscribe().
+  function supabaseBackend() {
+    const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
+    let channel = null, poll = null;
+    const api = {
+      online: true,
+      async create(code, state) {
+        const { data, error } = await sb.rpc('qwirkle_create', { p_code: code, p_state: state });
+        if (error) { if (error.code === '23505') return null; throw error; }
+        return data;
+      },
+      async load(code) {
+        const { data, error } = await sb.from('qwirkle_games').select('state,version').eq('code', code).maybeSingle();
+        if (error) throw error;
+        return data;
+      },
+      async save(code, version, state) {
+        const { data, error } = await sb.rpc('qwirkle_save', { p_code: code, p_version: version, p_state: state });
+        if (error) throw error;
+        return data;
+      },
+      subscribe(code, cb) {
+        api.unsubscribe();
+        channel = sb.channel('qwirkle-' + code)
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'qwirkle_games', filter: 'code=eq.' + code },
+            (p) => cb({ state: p.new.state, version: p.new.version }))
+          .subscribe();
+        // Backup in case a phone's realtime connection drops while it sleeps.
+        poll = setInterval(() => { if (!document.hidden) api.load(code).then((r) => r && cb(r)).catch(() => {}); }, 8000);
+      },
+      unsubscribe() {
+        if (channel) { sb.removeChannel(channel); channel = null; }
+        clearInterval(poll);
+      }
+    };
+    return api;
+  }
 
-  function liveAvailable() {
-    return typeof window !== 'undefined' && !!window.claude && typeof window.claude.use === 'function';
-  }
-  function pushLive(immediate) {
-    if (!(liveDb && isLiveOwner && state)) return;
-    clearTimeout(pushLiveTimer);
-    pushLiveTimer = setTimeout(function () {
-      liveDb.doc(LIVE_PATH).set(JSON.parse(JSON.stringify(state))).catch(function () { /* best effort */ });
-    }, immediate ? 0 : 350);
-  }
-  function showLiveIndicator() {
-    var el = document.getElementById('live-indicator');
-    el.style.display = 'block';
-    el.innerHTML = isLiveOwner
-      ? '<span class="live-tag"><span class="ldot"></span>Live — share this page from the menu so others can watch</span>'
-      : '<span class="live-tag"><span class="ldot"></span>Live view — read-only</span>';
+  // One-phone fallback. Also syncs between tabs of the same browser, which is handy for testing.
+  function localBackend() {
+    const key = (c) => 'qwirkle_game_' + c;
+    let handler = null;
+    const api = {
+      online: false,
+      async create(code, state) {
+        if (await api.load(code)) return null;
+        lsSet(key(code), { state, version: 1 });
+        return 1;
+      },
+      async load(code) { return lsGet(key(code), null); },
+      async save(code, version, state) {
+        const cur = await api.load(code);
+        if (!cur || cur.version !== version) return null;
+        lsSet(key(code), { state, version: version + 1 });
+        return version + 1;
+      },
+      subscribe(code, cb) {
+        api.unsubscribe();
+        handler = (e) => { if (e.key === key(code) && e.newValue) cb(JSON.parse(e.newValue)); };
+        window.addEventListener('storage', handler);
+      },
+      unsubscribe() { if (handler) window.removeEventListener('storage', handler); handler = null; }
+    };
+    return api;
   }
 
-  // ---------- Persistence ----------
-  function save(immediate) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
-    pushLive(immediate);
-  }
-  function load() {
-    try { var raw = localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw) : null; }
-    catch (e) { return null; }
-  }
-  function clearSave() {
-    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
-    if (liveDb && isLiveOwner) liveDb.doc(LIVE_PATH).delete().catch(function () { /* best effort */ });
-  }
+  const ONLINE = !!(CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase && window.supabase.createClient);
+  const backend = ONLINE ? supabaseBackend() : localBackend();
+
+  // ---------- Session ----------
+  let code = null;                  // current game code
+  let game = { state: null, version: 0 };
+  let mine = [];                    // player ids this device controls
+  let draft = null;                 // { key, pending } — the scorer's in-progress move
+  let lastSubmittedTurn = -1;       // turn index this device just submitted (skip duplicate celebrations)
+  let overrideTurn = null;          // "enter score for X" taken over on this device
+  let chipsOpen = false;
+  let lastPop = null;
+
+  function getMineMap() { return lsGet(LS.mine, {}); }
+  function setMine(c, ids) { const m = getMineMap(); m[c] = ids; lsSet(LS.mine, m); }
   function freshPending() { return { score: START_SCORE, qwirkles: 0, wentOut: false }; }
-  function normalizeLoadedState(s) {
-    if (!s.turns) s.turns = [];
-    if (!s.pending) s.pending = freshPending();
-    if (typeof s.current !== 'number') s.current = 0;
-    if (typeof s.firstPlayer !== 'number') s.firstPlayer = 0;
-    s.finished = !!s.finished;
-    return s;
+  function newGameState() {
+    return { v: 2, status: 'lobby', players: [], firstPlayer: 0, current: 0, turns: [], pending: freshPending(), createdAt: Date.now() };
   }
-  function isValidState(s) { return s && s.players && s.players.length >= MIN_PLAYERS; }
+  function inviteLink(c) { return location.origin + location.pathname + '?g=' + c; }
+  function setUrl(c) {
+    try { history.replaceState(null, '', c ? location.pathname + '?g=' + c : location.pathname); } catch (e) { /* file:// etc. */ }
+  }
 
-  // ---------- Elements ----------
-  var els = {};
-  ['setup-screen', 'game-screen', 'waiting-screen', 'player-count', 'player-list', 'add-player-btn', 'first-player',
-   'start-game-btn', 'top-actions', 'new-game-btn', 'reset-game-btn', 'turn-panel', 'leaderboard', 'lb-summary',
-   'turn-log', 'log-actions', 'log-hint', 'undo-btn', 'speak-btn', 'help-btn-setup', 'help-btn-game', 'help-modal',
-   'help-close-btn', 'edit-modal', 'edit-modal-title', 'edit-modal-body', 'edit-cancel-btn', 'edit-save-btn'
-  ].forEach(function (id) {
-    els[id.replace(/-([a-z])/g, function (_, c) { return c.toUpperCase(); })] = document.getElementById(id);
-  });
-
-  // ---------- Utility ----------
-  function escapeHtml(str) {
-    return String(str).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-  // Select contents on focus AND click — a tap on an already-focused field doesn't re-fire focus.
-  function selectOnActivate(el) {
-    el.addEventListener('focus', function () { el.select(); });
-    el.addEventListener('click', function () { el.select(); });
-  }
-  // Tap = one step; press and hold = repeat. Keyboard activation still works via click with detail 0.
-  function bindRepeat(btn, fn) {
-    var delay = null, repeat = null;
-    function stop() { clearTimeout(delay); clearInterval(repeat); delay = repeat = null; }
-    btn.addEventListener('pointerdown', function (e) {
-      if (e.button !== undefined && e.button !== 0) return;
-      e.preventDefault();
-      stop();
-      fn();
-      delay = setTimeout(function () { repeat = setInterval(fn, 85); }, 420);
-    });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { btn.addEventListener(ev, stop); });
-    btn.addEventListener('click', function (e) { if (e.detail === 0) fn(); });
-    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  function toast(msg, isErr) {
+    const el = document.createElement('div');
+    el.className = 'toast' + (isErr ? ' err' : '');
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3200);
   }
   function celebrate(text) {
-    var el = document.createElement('div');
+    const el = document.createElement('div');
     el.className = 'celebrate';
     el.innerHTML = '<span>' + escapeHtml(text) + '</span>';
     document.body.appendChild(el);
-    setTimeout(function () { el.remove(); }, 1400);
-    if (navigator.vibrate) { try { navigator.vibrate([40, 40, 80]); } catch (e) { /* ignore */ } }
+    setTimeout(() => el.remove(), 1400);
+    buzz([40, 40, 80]);
+  }
+  function buzz(p) { if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) { /* ignore */ } } }
+
+  // Serialize writes. Each mutation re-runs on fresh data if someone else saved first.
+  let writeQueue = Promise.resolve();
+  function mutate(fn) {
+    const c = code;
+    writeQueue = writeQueue.then(() => attempt(c, fn, 0)).catch((e) => {
+      console.error(e);
+      toast('Couldn’t save — check your connection and try again.', true);
+    });
+    return writeQueue;
+  }
+  async function attempt(c, fn, tries) {
+    if (c !== code || !game.state) return false;
+    const next = clone(game.state);
+    if (fn(next) === false) return false;
+    const v = await backend.save(c, game.version, next);
+    if (v) { applyRemote({ state: next, version: v }); return true; }
+    const fresh = await backend.load(c);
+    if (fresh) applyRemote(fresh);
+    if (tries < 5) return attempt(c, fn, tries + 1);
+    throw new Error('Too many conflicting saves');
   }
 
-  // ---------- Setup screen ----------
-  var setupNames = [];
-
-  function readPlayerCount() {
-    var raw = parseInt(els.playerCount.value, 10);
-    return isNaN(raw) ? Math.max(MIN_PLAYERS, setupNames.length || 4) : clamp(raw, MIN_PLAYERS, MAX_PLAYERS);
+  function applyRemote(row) {
+    if (!row || !row.state) return;
+    if (game.state && row.version <= game.version) return;
+    const prev = game.state;
+    game = { state: row.state, version: row.version };
+    const s = game.state;
+    if (prev && s.turns.length > prev.turns.length) {
+      const k = s.turns.length - 1, t = s.turns[k];
+      lastPop = { p: t.p, text: t.swap ? 'swap' : '+' + turnTotal(t) };
+      if (k !== lastSubmittedTurn) {
+        if (t.wentOut) celebrate('GAME OVER!');
+        else if (t.qwirkles) celebrate(t.qwirkles > 1 ? 'QWIRKLE ×' + t.qwirkles + '!' : 'QWIRKLE!');
+      }
+    }
+    if (prev && s.status === 'playing' && isMine(s.current) &&
+        (prev.status !== 'playing' || prev.current !== s.current || prev.turns.length !== s.turns.length)) {
+      buzz(120);
+    }
+    render();
   }
 
-  function renderPlayerList() {
-    var n = readPlayerCount();
-    while (setupNames.length < n) setupNames.push('');
-    setupNames.length = n;
-    els.playerList.innerHTML = '';
-    setupNames.forEach(function (name, i) {
-      var row = document.createElement('div');
-      row.className = 'player-row';
-      row.innerHTML = '<span class="dot" style="background:' + PLAYER_COLORS[i] + '"></span>';
-      var input = document.createElement('input');
-      input.type = 'text';
-      input.value = name;
-      input.placeholder = 'Player ' + (i + 1);
-      input.addEventListener('input', function () { setupNames[i] = input.value; refreshFirstPlayer(); });
-      input.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          var next = els.playerList.querySelectorAll('input')[i + 1];
-          if (next) next.focus(); else input.blur();
-        }
+  async function openGame(c, opts) {
+    const row = await backend.load(c);
+    if (!row) return false;
+    code = c;
+    mine = getMineMap()[c] || [];
+    game = { state: null, version: 0 };
+    draft = null; overrideTurn = null; chipsOpen = false;
+    applyRemote(row);
+    backend.subscribe(c, applyRemote);
+    setUrl(c);
+    lsSet(LS.last, c);
+    return true;
+  }
+
+  function leaveGame() {
+    backend.unsubscribe();
+    code = null;
+    game = { state: null, version: 0 };
+    setUrl(null);
+    lsSet(LS.last, null);
+    showHome(null);
+  }
+
+  // ---------- Home ----------
+  const nameInput = $('name-input');
+  nameInput.value = lsGet(LS.name, '') || '';
+  function myName() {
+    const n = nameInput.value.trim().slice(0, 20);
+    if (!n) { nameInput.focus(); toast('Type your name first'); return null; }
+    lsSet(LS.name, n);
+    return n;
+  }
+
+  function showScreen(id) {
+    ['home-screen', 'lobby-screen', 'game-screen', 'loading-screen'].forEach((s) => { $(s).hidden = s !== id; });
+  }
+
+  function showHome(inviteCode) {
+    showScreen('home-screen');
+    $('offline-note').hidden = ONLINE;
+    $('join-by-code').hidden = !ONLINE;
+    $('create-btn').textContent = ONLINE ? 'Create a new game' : 'Start a game on this phone';
+    $('join-invite').hidden = !inviteCode;
+    $('home-choices').hidden = !!inviteCode;
+    if (inviteCode) $('join-invite-code').textContent = inviteCode;
+    $('join-invite-btn').dataset.code = inviteCode || '';
+    const last = lsGet(LS.last, null);
+    $('rejoin-box').hidden = !(last && !inviteCode && getMineMap()[last]);
+    if (last) $('rejoin-btn').textContent = '↩ Back to game ' + last;
+  }
+
+  async function createGame() {
+    const name = myName();
+    if (!name) return;
+    $('create-btn').disabled = true;
+    try {
+      const me = { id: randId(8), name, color: PLAYER_COLORS[0] };
+      const state = newGameState();
+      state.players.push(me);
+      let c = null;
+      for (let i = 0; i < 6 && !c; i++) {
+        const tryCode = randId(5, CODE_CHARS);
+        if (await backend.create(tryCode, state)) c = tryCode;
+      }
+      if (!c) throw new Error('no free code');
+      setMine(c, [me.id]);
+      await openGame(c);
+    } catch (e) {
+      console.error(e);
+      toast('Couldn’t create the game. ' + (ONLINE ? 'Is the database set up?' : ''), true);
+    } finally {
+      $('create-btn').disabled = false;
+    }
+  }
+
+  async function joinGame(rawCode) {
+    const c = String(rawCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (c.length < 4) { toast('Enter the game code'); return; }
+    const name = myName();
+    if (!name) return;
+    let row;
+    try { row = await backend.load(c); } catch (e) { toast('Couldn’t reach the game. Check your connection.', true); return; }
+    if (!row) { toast('No game found with code ' + c, true); return; }
+    const s = row.state;
+    const ids = getMineMap()[c] || [];
+    const same = s.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (same) {
+      // Rejoining (new phone, cleared browser): take that seat back instead of adding a duplicate.
+      if (!ids.includes(same.id)) ids.push(same.id);
+      setMine(c, ids);
+      await openGame(c);
+      return;
+    }
+    if (s.status !== 'lobby') {
+      setMine(c, ids);
+      await openGame(c);
+      toast('This game already started. You’re watching live.');
+      return;
+    }
+    if (s.players.length >= MAX_PLAYERS) {
+      await openGame(c);
+      toast('That game is full (6 players). You’re watching.');
+      return;
+    }
+    const me = { id: randId(8), name, color: null };
+    ids.push(me.id);
+    setMine(c, ids);
+    await openGame(c);
+    await addPlayer(me);
+  }
+
+  function addPlayer(p) {
+    return mutate((s) => {
+      if (s.status !== 'lobby' || s.players.length >= MAX_PLAYERS || s.players.some((x) => x.id === p.id)) return false;
+      const used = s.players.map((x) => x.color);
+      s.players.push({ id: p.id, name: p.name, color: PLAYER_COLORS.find((col) => !used.includes(col)) || PLAYER_COLORS[0] });
+    });
+  }
+
+  $('create-btn').addEventListener('click', createGame);
+  $('join-code-btn').addEventListener('click', () => joinGame($('code-input').value));
+  $('code-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinGame($('code-input').value); });
+  $('join-invite-btn').addEventListener('click', () => joinGame($('join-invite-btn').dataset.code));
+  nameInput.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    if (!$('join-invite').hidden) joinGame($('join-invite-btn').dataset.code); else nameInput.blur();
+  });
+  $('not-this-game-btn').addEventListener('click', () => { setUrl(null); showHome(null); });
+  $('rejoin-btn').addEventListener('click', async () => {
+    const last = lsGet(LS.last, null);
+    if (!last || !(await openGame(last))) { toast('That game is gone.', true); lsSet(LS.last, null); showHome(null); }
+  });
+
+  // ---------- Lobby ----------
+  function isMine(idx) { const p = game.state && game.state.players[idx]; return !!p && mine.includes(p.id); }
+  function amPlayer() { return game.state.players.some((p) => mine.includes(p.id)); }
+
+  let qrFor = {};
+  function drawQr(elId, c) {
+    const el = $(elId);
+    if (!window.QRCode || !ONLINE) { el.parentElement.hidden = elId === 'lobby-qr'; el.hidden = true; return; }
+    if (qrFor[elId] === c) return;
+    el.innerHTML = '';
+    try {
+      new window.QRCode(el, { text: inviteLink(c), width: 168, height: 168, colorDark: '#000000', colorLight: '#ffffff' });
+      qrFor[elId] = c;
+    } catch (e) { el.hidden = true; }
+  }
+  async function shareLink() {
+    const url = inviteLink(code);
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Join my Qwirkle game', text: 'Join my Qwirkle game (code ' + code + ')', url }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    copyLink();
+  }
+  async function copyLink() {
+    try { await navigator.clipboard.writeText(inviteLink(code)); toast('Invite link copied'); }
+    catch (e) { prompt('Copy this link:', inviteLink(code)); }
+  }
+
+  function renderLobby() {
+    const s = game.state;
+    showScreen('lobby-screen');
+    $('lobby-code').textContent = code;
+    $('invite-panel').hidden = !ONLINE;
+    drawQr('lobby-qr', code);
+    if (!window.navigator.share) $('share-btn').hidden = true;
+
+    $('lobby-count').textContent = s.players.length + ' / ' + MAX_PLAYERS;
+    $('lobby-list').innerHTML = s.players.map((p, i) =>
+      '<div class="lobby-row" data-id="' + escapeHtml(p.id) + '">' +
+      '<span class="seat">' + (i + 1) + '</span><span class="dot" style="background:' + p.color + '"></span>' +
+      '<span class="nm">' + escapeHtml(p.name) + '</span>' +
+      (mine.includes(p.id) ? '<span class="you-tag">YOU</span>' : '') +
+      '<button class="btn-x" type="button" data-remove="' + escapeHtml(p.id) + '" aria-label="Remove ' + escapeHtml(p.name) + '">×</button></div>'
+    ).join('');
+    $('lobby-list').querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.dataset.remove;
+      const p = s.players.find((x) => x.id === id);
+      if (!p || !confirm('Remove ' + p.name + ' from the game?')) return;
+      mutate((st) => {
+        if (st.status !== 'lobby') return false;
+        st.players = st.players.filter((x) => x.id !== id);
+        st.firstPlayer = clamp(st.firstPlayer, 0, Math.max(0, st.players.length - 1));
       });
-      row.appendChild(input);
-      els.playerList.appendChild(row);
+    }));
+
+    $('lobby-waiting').hidden = !ONLINE;
+    $('add-local-input').placeholder = ONLINE ? 'Player without a phone' : 'Add a player';
+    $('add-local-input').parentElement.hidden = s.players.length >= MAX_PLAYERS;
+
+    const sel = $('first-select');
+    if (document.activeElement !== sel) {
+      sel.innerHTML = s.players.map((p, i) => '<option value="' + i + '">' + escapeHtml(p.name) + '</option>').join('');
+      sel.value = String(clamp(s.firstPlayer, 0, Math.max(0, s.players.length - 1)));
+    }
+    const enough = s.players.length >= 2;
+    $('start-btn').disabled = !enough || !amPlayer();
+    $('start-hint').textContent = !amPlayer() ? 'Join with your name to play.'
+      : enough ? 'Turns go in the order above, starting with whoever goes first. Anyone can tap Start.' : 'You need at least 2 players.';
+  }
+
+  $('add-local-btn').addEventListener('click', addLocalPlayer);
+  $('add-local-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') addLocalPlayer(); });
+  function addLocalPlayer() {
+    const inp = $('add-local-input');
+    const name = inp.value.trim().slice(0, 20);
+    if (!name) { inp.focus(); return; }
+    if (game.state.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) { toast(name + ' is already in'); return; }
+    const p = { id: randId(8), name };
+    mine.push(p.id);
+    setMine(code, mine);
+    inp.value = '';
+    addPlayer(p);
+  }
+  $('first-select').addEventListener('change', (e) => {
+    const i = parseInt(e.target.value, 10) || 0;
+    mutate((s) => { if (s.status !== 'lobby') return false; s.firstPlayer = i; });
+  });
+  $('start-btn').addEventListener('click', () => {
+    mutate((s) => {
+      if (s.status !== 'lobby' || s.players.length < 2) return false;
+      s.status = 'playing';
+      s.firstPlayer = clamp(s.firstPlayer, 0, s.players.length - 1);
+      s.current = s.firstPlayer;
+      s.turns = [];
+      s.pending = freshPending();
+      s.startedAt = Date.now();
     });
-    els.addPlayerBtn.style.display = n >= MAX_PLAYERS ? 'none' : 'block';
-    refreshFirstPlayer();
-  }
-  function setupName(i) { return (setupNames[i] || '').trim() || ('Player ' + (i + 1)); }
-  function refreshFirstPlayer() {
-    var current = els.firstPlayer.value;
-    els.firstPlayer.innerHTML = setupNames.map(function (_, i) {
-      return '<option value="' + i + '">' + escapeHtml(setupName(i)) + '</option>';
-    }).join('');
-    if (current !== '' && +current < setupNames.length) els.firstPlayer.value = current;
-  }
-
-  els.playerCount.addEventListener('input', renderPlayerList);
-  selectOnActivate(els.playerCount);
-  els.playerCount.addEventListener('blur', function () { els.playerCount.value = readPlayerCount(); });
-  els.addPlayerBtn.addEventListener('click', function () {
-    els.playerCount.value = Math.min(MAX_PLAYERS, readPlayerCount() + 1);
-    renderPlayerList();
   });
+  $('share-btn').addEventListener('click', shareLink);
+  $('copy-btn').addEventListener('click', copyLink);
+  $('lobby-leave-btn').addEventListener('click', () => { if (confirm('Leave this game?')) leaveGame(); });
 
-  els.startGameBtn.addEventListener('click', function () {
-    var first = parseInt(els.firstPlayer.value, 10) || 0;
-    state = {
-      version: 1,
-      players: setupNames.map(function (_, i) { return { name: setupName(i), color: PLAYER_COLORS[i] }; }),
-      firstPlayer: first,
-      current: first,
-      turns: [], // { p, score, qwirkles, wentOut, swap }
-      pending: freshPending(),
-      finished: false,
-      startedAt: Date.now()
-    };
-    seenTurnCount = 0;
-    save(true);
-    showGameScreen();
-  });
-
-  // ---------- Derived stats ----------
-  function turnTotal(t) { return t.score + (t.wentOut ? OUT_BONUS : 0); }
-  function pendingTotal() { return state.pending.score + (state.pending.wentOut ? OUT_BONUS : 0); }
-
+  // ---------- Game: derived stats ----------
+  const turnTotal = (t) => t.score + (t.wentOut ? OUT_BONUS : 0);
+  const pendTotal = (p) => p.score + (p.wentOut ? OUT_BONUS : 0);
   function playerStats() {
-    var stats = state.players.map(function () {
-      return { total: 0, turns: 0, best: 0, qwirkles: 0, last: null };
-    });
-    state.turns.forEach(function (t) {
-      var s = stats[t.p];
-      if (!s) return;
-      var pts = turnTotal(t);
-      s.total += pts;
-      s.turns += 1;
-      s.best = Math.max(s.best, pts);
-      s.qwirkles += t.qwirkles || 0;
-      s.last = t;
+    const s = game.state;
+    const stats = s.players.map(() => ({ total: 0, turns: 0, best: 0, qwirkles: 0, last: null }));
+    s.turns.forEach((t) => {
+      const st = stats[t.p];
+      if (!st) return;
+      const pts = turnTotal(t);
+      st.total += pts; st.turns += 1; st.best = Math.max(st.best, pts); st.qwirkles += t.qwirkles || 0; st.last = t;
     });
     return stats;
   }
+  const roundNumber = () => Math.floor(game.state.turns.length / game.state.players.length) + 1;
 
-  function roundNumber() { return Math.floor(state.turns.length / state.players.length) + 1; }
+  // ---------- Game: render ----------
+  function render() {
+    const s = game.state;
+    if (!s) return;
+    if (s.status === 'lobby') { renderLobby(); return; }
+    showScreen('game-screen');
+    $('game-code').textContent = code;
+    $('invite-btn').hidden = !ONLINE;
+    renderTurnPanel();
+    renderLeaderboard();
+    renderLog();
+  }
 
-  // ---------- Turn panel (host) ----------
-  var chipsOpen = false;
+  let panelKey = '';
+  function scorerMode() {
+    const s = game.state;
+    if (s.status !== 'playing') return 'over';
+    if (isMine(s.current) || overrideTurn === s.turns.length + ':' + s.current) return 'scorer';
+    return 'viewer';
+  }
 
   function renderTurnPanel() {
-    if (state.finished) { renderGameOverPanel(); return; }
-    var p = state.players[state.current];
-    var html = '';
-    html += '<div class="turn-head">';
-    html += '<div class="turn-who" style="color:' + p.color + '"><span class="dot" style="background:' + p.color + '"></span>' +
-      '<div><div class="l">Turn ' + (state.turns.length + 1) + ' · Round ' + roundNumber() + '</div>' +
-      '<div class="name" style="color:var(--ink)">' + escapeHtml(p.name) + '’s move</div></div></div>';
-    html += '<button class="btn-help" id="change-player-btn" type="button">Not ' + escapeHtml(p.name) + '?</button>';
-    html += '</div>';
-    html += '<div class="player-chips" id="player-chips"' + (chipsOpen ? '' : ' hidden') + '>' +
-      state.players.map(function (pl, i) {
-        return '<button type="button" class="chip' + (i === state.current ? ' active' : '') + '" data-p="' + i + '">' +
-          '<span class="dot" style="background:' + pl.color + '"></span>' + escapeHtml(pl.name) + '</button>';
-      }).join('') + '</div>';
-    html += '<div class="stepper">';
-    html += '<button class="step minus" id="minus-btn" type="button" aria-label="Decrease score">−</button>';
-    html += '<input class="score-input" id="score-input" type="number" inputmode="numeric" min="0" max="' + MAX_TURN + '" aria-label="Points this move" />';
-    html += '<button class="step plus" id="plus-btn" type="button" aria-label="Increase score">+</button>';
-    html += '</div>';
+    const s = game.state;
+    const mode = scorerMode();
+    const key = [s.status, s.turns.length, s.current, mode, s.players.length].join('|');
+    if (key === panelKey && mode === 'scorer') { updatePendingUI(false); return; }
+    panelKey = key;
+    const panel = $('turn-panel');
+    panel.classList.remove('my-turn');
+    if (mode === 'over') { renderGameOver(); return; }
+    if (mode === 'viewer') { renderViewer(); return; }
+    renderScorer();
+  }
+
+  function turnHead(p, title) {
+    return '<div class="turn-who" style="color:' + p.color + '"><span class="dot" style="background:' + p.color + '"></span>' +
+      '<div><div class="l">Turn ' + (game.state.turns.length + 1) + ' · Round ' + roundNumber() + '</div>' +
+      '<div class="name">' + title + '</div></div></div>';
+  }
+  function chipsHtml() {
+    const s = game.state;
+    return '<div class="player-chips" id="player-chips"' + (chipsOpen ? '' : ' hidden') + '>' +
+      s.players.map((pl, i) => '<button type="button" class="chip' + (i === s.current ? ' active' : '') + '" data-p="' + i + '">' +
+        '<span class="dot" style="background:' + pl.color + '"></span>' + escapeHtml(pl.name) + '</button>').join('') + '</div>';
+  }
+  function wireChips() {
+    const btn = $('change-player-btn');
+    if (btn) btn.addEventListener('click', () => { chipsOpen = !chipsOpen; $('player-chips').hidden = !chipsOpen; });
+    $('turn-panel').querySelectorAll('.chip').forEach((chip) => chip.addEventListener('click', () => {
+      const i = parseInt(chip.dataset.p, 10);
+      const turnNo = game.state.turns.length;
+      chipsOpen = false;
+      mutate((s) => {
+        if (s.status !== 'playing' || s.turns.length !== turnNo) return false;
+        s.current = i; s.pending = freshPending();
+      });
+    }));
+  }
+
+  function getDraft() {
+    const s = game.state;
+    const key = s.turns.length + ':' + s.current;
+    if (!draft || draft.key !== key) draft = { key, pending: clone(s.pending || freshPending()) };
+    return draft;
+  }
+
+  function renderScorer() {
+    const s = game.state;
+    const p = s.players[s.current];
+    const panel = $('turn-panel');
+    const own = isMine(s.current);
+    panel.classList.add('my-turn');
+    panel.style.setProperty('--pc', p.color);
+    getDraft();
+    let html = '<div class="turn-head">' + turnHead(p, own ? 'Your move, ' + escapeHtml(p.name) + '!' : 'Scoring for ' + escapeHtml(p.name)) +
+      '<button class="btn-help" id="change-player-btn" type="button">Not ' + escapeHtml(p.name) + '?</button></div>';
+    html += chipsHtml();
+    html += '<div class="stepper">' +
+      '<button class="step minus" id="minus-btn" type="button" aria-label="Decrease score">−</button>' +
+      '<input class="score-input" id="score-input" type="number" inputmode="numeric" min="0" max="' + MAX_TURN + '" aria-label="Points this move" />' +
+      '<button class="step plus" id="plus-btn" type="button" aria-label="Increase score">+</button></div>';
     html += '<div class="score-sub" id="score-sub"></div>';
     html += '<button class="qwirkle-btn" id="qwirkle-btn" type="button">QWIRKLE!<small>12</small><span class="qcount" id="qcount"></span></button>';
-    html += '<div class="btn-row">';
-    html += '<button class="btn-secondary" id="swap-btn" type="button">⇄ Swapped tiles (0)</button>';
-    html += '<button class="btn-toggle" id="out-btn" type="button" aria-pressed="false">🏁 Went out +6</button>';
-    html += '</div>';
+    html += '<div class="btn-row"><button class="btn-secondary" id="swap-btn" type="button">⇄ Swapped tiles (0)</button>' +
+      '<button class="btn-toggle" id="out-btn" type="button" aria-pressed="false">🏁 Went out +6</button></div>';
     html += '<button class="btn-primary" id="submit-btn" type="button"></button>';
-    html += '<button class="reset-link" id="reset-pending-btn" type="button">Start this move over at 2</button>';
-    els.turnPanel.innerHTML = html;
+    html += '<button class="link-btn" id="reset-pending-btn" type="button">Start this move over at 2</button>';
+    if (!own) html += '<button class="link-btn" id="release-btn" type="button">Let ' + escapeHtml(p.name) + ' score it instead</button>';
+    panel.innerHTML = html;
 
-    var input = document.getElementById('score-input');
+    const input = $('score-input');
     selectOnActivate(input);
-    input.addEventListener('input', function () {
-      if (input.value === '') return;
-      setPendingScore(parseInt(input.value, 10) || 0, true);
-    });
-    input.addEventListener('blur', function () { updatePendingUI(true); });
-    input.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); input.blur(); submitTurn(); }
-    });
-    bindRepeat(document.getElementById('minus-btn'), function () { setPendingScore(state.pending.score - 1); });
-    bindRepeat(document.getElementById('plus-btn'), function () { setPendingScore(state.pending.score + 1); });
-    document.getElementById('qwirkle-btn').addEventListener('click', tapQwirkle);
-    document.getElementById('out-btn').addEventListener('click', function () {
-      state.pending.wentOut = !state.pending.wentOut;
-      updatePendingUI();
-      save();
-    });
-    document.getElementById('swap-btn').addEventListener('click', function () {
-      recordTurn({ p: state.current, score: 0, qwirkles: 0, wentOut: false, swap: true });
-    });
-    document.getElementById('submit-btn').addEventListener('click', submitTurn);
-    document.getElementById('reset-pending-btn').addEventListener('click', function () {
-      state.pending = freshPending();
-      updatePendingUI(true);
-      save();
-    });
-    document.getElementById('change-player-btn').addEventListener('click', function () {
-      chipsOpen = !chipsOpen;
-      document.getElementById('player-chips').hidden = !chipsOpen;
-    });
-    els.turnPanel.querySelectorAll('.chip').forEach(function (chip) {
-      chip.addEventListener('click', function () {
-        state.current = parseInt(chip.dataset.p, 10);
-        chipsOpen = false;
-        save(true);
-        renderTurnPanel();
-        renderLeaderboard();
-      });
-    });
+    input.addEventListener('input', () => { if (input.value !== '') setDraftScore(parseInt(input.value, 10) || 0, true); });
+    input.addEventListener('blur', () => updatePendingUI(true));
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); submitTurn(); } });
+    bindRepeat($('minus-btn'), () => setDraftScore(draft.pending.score - 1));
+    bindRepeat($('plus-btn'), () => setDraftScore(draft.pending.score + 1));
+    $('qwirkle-btn').addEventListener('click', tapQwirkle);
+    $('out-btn').addEventListener('click', () => { draft.pending.wentOut = !draft.pending.wentOut; updatePendingUI(true); pushPending(); });
+    $('swap-btn').addEventListener('click', () => recordTurn({ swap: true }));
+    $('submit-btn').addEventListener('click', submitTurn);
+    $('reset-pending-btn').addEventListener('click', () => { draft.pending = freshPending(); updatePendingUI(true); pushPending(); });
+    if ($('release-btn')) $('release-btn').addEventListener('click', () => { overrideTurn = null; panelKey = ''; renderTurnPanel(); });
+    wireChips();
     updatePendingUI(true);
   }
 
-  function setPendingScore(v, fromTyping) {
-    var pend = state.pending;
+  function renderViewer() {
+    const s = game.state;
+    const p = s.players[s.current];
+    const panel = $('turn-panel');
+    let html = '<div class="turn-head">' + turnHead(p, escapeHtml(p.name) + ' is up') +
+      (amPlayer() ? '<button class="btn-help" id="change-player-btn" type="button">Not ' + escapeHtml(p.name) + '?</button>' : '') + '</div>';
+    if (amPlayer()) html += chipsHtml();
+    html += '<div class="viewer-score"><div class="l">Counting this move…</div><div class="big" id="viewer-big" style="color:' + p.color + '"></div>' +
+      '<div class="l" id="viewer-tags"></div></div>';
+    if (amPlayer()) html += '<button class="link-btn" id="takeover-btn" type="button">Enter ' + escapeHtml(p.name) + '’s score from this phone</button>';
+    panel.innerHTML = html;
+    updateViewerScore();
+    if ($('takeover-btn')) $('takeover-btn').addEventListener('click', () => {
+      overrideTurn = s.turns.length + ':' + s.current; panelKey = ''; renderTurnPanel();
+    });
+    wireChips();
+  }
+  function updateViewerScore() {
+    const big = $('viewer-big');
+    if (!big) return;
+    const pend = game.state.pending || freshPending();
+    big.textContent = pendTotal(pend);
+    $('viewer-tags').textContent = [pend.qwirkles ? '⭐ Qwirkle' + (pend.qwirkles > 1 ? ' ×' + pend.qwirkles : '') : '', pend.wentOut ? '🏁 going out (+6)' : ''].filter(Boolean).join(' · ');
+  }
+
+  function selectOnActivate(el) {
+    el.addEventListener('focus', () => el.select());
+    el.addEventListener('click', () => el.select());
+  }
+  // Tap = one step; press and hold = repeat.
+  function bindRepeat(btn, fn) {
+    let delay = null, repeat = null;
+    const stop = () => { clearTimeout(delay); clearInterval(repeat); delay = repeat = null; };
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault(); stop(); fn();
+      delay = setTimeout(() => { repeat = setInterval(fn, 85); }, 420);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stop));
+    btn.addEventListener('click', (e) => { if (e.detail === 0) fn(); });
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  function setDraftScore(v, fromTyping) {
+    const pend = draft.pending;
     pend.score = clamp(v, 0, MAX_TURN);
-    // A move with N Qwirkles is always worth at least 12 × N, so lowering the score below that drops the Qwirkle tag.
+    // N Qwirkles always means at least 12 × N, so dropping below that clears the tag.
     pend.qwirkles = Math.min(pend.qwirkles, Math.floor(pend.score / QWIRKLE_POINTS));
     updatePendingUI(!fromTyping);
-    save();
+    pushPending();
   }
-
   function tapQwirkle() {
-    var pend = state.pending;
-    if (pend.qwirkles === 0) {
-      pend.score = QWIRKLE_POINTS;
-      pend.qwirkles = 1;
-    } else {
-      pend.score = clamp(pend.score + QWIRKLE_POINTS, 0, MAX_TURN);
-      pend.qwirkles += 1;
-    }
+    const pend = draft.pending;
+    if (pend.qwirkles === 0) { pend.score = QWIRKLE_POINTS; pend.qwirkles = 1; }
+    else { pend.score = clamp(pend.score + QWIRKLE_POINTS, 0, MAX_TURN); pend.qwirkles += 1; }
     celebrate(pend.qwirkles > 1 ? 'QWIRKLE ×' + pend.qwirkles + '!' : 'QWIRKLE!');
     updatePendingUI(true);
-    save(true);
+    pushPending(true);
+  }
+
+  // Share the in-progress number so everyone else watches it tick up live.
+  let pendTimer = null;
+  function pushPending(now) {
+    clearTimeout(pendTimer);
+    const key = draft.key, pend = clone(draft.pending);
+    pendTimer = setTimeout(() => mutate((s) => {
+      if (s.status !== 'playing' || s.turns.length + ':' + s.current !== key) return false;
+      if (JSON.stringify(s.pending) === JSON.stringify(pend)) return false;
+      s.pending = pend;
+    }), now ? 0 : 300);
   }
 
   function updatePendingUI(syncInput) {
-    var input = document.getElementById('score-input');
-    if (!input) return;
-    var pend = state.pending;
-    var p = state.players[state.current];
+    const input = $('score-input');
+    if (!input || !draft) return;
+    const pend = draft.pending;
+    const p = game.state.players[game.state.current];
     if (syncInput || document.activeElement !== input) input.value = pend.score;
-    document.getElementById('minus-btn').disabled = pend.score <= 0;
-
-    var sub = 'points for this move';
+    $('minus-btn').disabled = pend.score <= 0;
+    let sub = 'points for this move';
     if (pend.qwirkles) sub = 'includes ' + (pend.qwirkles > 1 ? pend.qwirkles + ' Qwirkles' : 'a Qwirkle') + ' ⭐';
-    if (pend.wentOut) sub = pend.score + ' + <b>6 went-out bonus</b> = <b>' + pendingTotal() + '</b>';
-    document.getElementById('score-sub').innerHTML = sub;
-
-    var qbtn = document.getElementById('qwirkle-btn');
-    qbtn.classList.toggle('on', pend.qwirkles > 0);
-    qbtn.querySelector('small').textContent = pend.qwirkles > 0 ? '+12 more' : '12';
-    document.getElementById('qcount').textContent = '×' + pend.qwirkles;
-    document.getElementById('out-btn').setAttribute('aria-pressed', pend.wentOut ? 'true' : 'false');
-    var label = pend.wentOut
-      ? 'Add ' + pendingTotal() + ' & finish game 🏁'
-      : 'Add ' + pendingTotal() + ' to ' + p.name + ' ✓';
-    document.getElementById('submit-btn').textContent = label;
+    if (pend.wentOut) sub = pend.score + ' + <b>6 went-out bonus</b> = <b>' + pendTotal(pend) + '</b>';
+    $('score-sub').innerHTML = sub;
+    const q = $('qwirkle-btn');
+    q.classList.toggle('on', pend.qwirkles > 0);
+    q.querySelector('small').textContent = pend.qwirkles > 0 ? '+12 more' : '12';
+    $('qcount').textContent = '×' + pend.qwirkles;
+    $('out-btn').setAttribute('aria-pressed', pend.wentOut ? 'true' : 'false');
+    $('submit-btn').textContent = pend.wentOut ? 'Add ' + pendTotal(pend) + ' & finish game 🏁'
+      : 'Add ' + pendTotal(pend) + ' to ' + (isMine(game.state.current) && mine.length === 1 ? 'my score' : p.name) + ' ✓';
   }
 
-  function submitTurn() {
-    var pend = state.pending;
-    recordTurn({ p: state.current, score: pend.score, qwirkles: pend.qwirkles, wentOut: pend.wentOut, swap: false });
-  }
-
-  var lastPop = null;
-  function recordTurn(turn) {
-    state.turns.push(turn);
-    lastPop = { p: turn.p, text: turn.swap ? 'swap' : '+' + turnTotal(turn) };
-    state.current = (turn.p + 1) % state.players.length;
-    state.pending = freshPending();
+  function submitTurn() { recordTurn({ swap: false }); }
+  function recordTurn(opts) {
+    const s = game.state;
+    const turnNo = s.turns.length, who = s.current;
+    if (!draft || draft.key !== turnNo + ':' + who) return;
+    clearTimeout(pendTimer);
+    const pend = draft.pending;
+    const turn = opts.swap ? { p: who, score: 0, qwirkles: 0, wentOut: false, swap: true }
+      : { p: who, score: pend.score, qwirkles: pend.qwirkles, wentOut: !!pend.wentOut, swap: false };
+    const btn = $('submit-btn'); if (btn) btn.disabled = true;
+    const sw = $('swap-btn'); if (sw) sw.disabled = true;
+    lastSubmittedTurn = turnNo;
+    overrideTurn = null;
     chipsOpen = false;
-    if (turn.wentOut) state.finished = true;
-    seenTurnCount = state.turns.length;
-    save(true);
-    renderAll();
-    if (turn.wentOut) celebrate('GAME OVER!');
+    mutate((st) => {
+      if (st.status !== 'playing' || st.turns.length !== turnNo || st.current !== who) return false;
+      st.turns.push(turn);
+      st.current = (who + 1) % st.players.length;
+      st.pending = freshPending();
+      if (turn.wentOut) st.status = 'finished';
+    }).then(() => {
+      if (turn.wentOut) celebrate('GAME OVER!');
+      if (btn && btn.isConnected) { btn.disabled = false; if (sw) sw.disabled = false; }
+    });
   }
 
-  function undoLastTurn() {
-    if (!state.turns.length) return;
-    var t = state.turns.pop();
-    state.current = t.p;
-    state.finished = false;
-    state.pending = t.swap ? freshPending() : { score: t.score, qwirkles: t.qwirkles || 0, wentOut: !!t.wentOut };
-    seenTurnCount = state.turns.length;
-    save(true);
-    renderAll();
-  }
-
-  function winnersInfo() {
-    var stats = playerStats();
-    var top = Math.max.apply(null, stats.map(function (s) { return s.total; }));
-    var names = state.players.filter(function (_, i) { return stats[i].total === top; }).map(function (p) { return p.name; });
-    return { names: names, top: top };
-  }
-
-  function renderGameOverPanel() {
-    var w = winnersInfo();
-    var html = '<div class="winner"><div class="trophy">🏆</div>' +
-      '<div class="big">' + escapeHtml(w.names.join(' & ')) + (w.names.length > 1 ? ' tie!' : ' wins!') + '</div>' +
-      '<div class="l">' + w.top + ' points after ' + state.turns.length + ' turns</div></div>';
-    if (isLiveOwner) {
-      html += '<button class="btn-primary" id="rematch-btn" type="button">Rematch (same players)</button>';
+  function renderGameOver() {
+    const s = game.state;
+    const stats = playerStats();
+    const top = Math.max(...stats.map((x) => x.total));
+    const names = s.players.filter((_, i) => stats[i].total === top).map((p) => p.name);
+    let html = '<div class="winner"><div class="trophy">🏆</div>' +
+      '<div class="big">' + escapeHtml(names.join(' & ')) + (names.length > 1 ? ' tie!' : ' wins!') + '</div>' +
+      '<div class="l">' + top + ' points after ' + s.turns.length + ' turns</div></div>';
+    if (amPlayer()) {
+      html += '<button class="btn-primary" id="rematch-btn" type="button">Rematch (same players)</button>' +
+        '<button class="link-btn" id="to-lobby-btn" type="button">Back to the lobby to change players</button>';
     }
-    els.turnPanel.innerHTML = html;
-    var rematch = document.getElementById('rematch-btn');
-    if (rematch) rematch.addEventListener('click', function () { resetScores(true); });
-  }
-
-  // ---------- Turn panel (live viewer, read-only) ----------
-  function renderTurnPanelReadOnly() {
-    if (state.finished) { renderGameOverPanel(); return; }
-    var p = state.players[state.current];
-    var pend = state.pending;
-    var html = '<div class="turn-head"><div class="turn-who" style="color:' + p.color + '"><span class="dot" style="background:' + p.color + '"></span>' +
-      '<div><div class="l">Turn ' + (state.turns.length + 1) + ' · Round ' + roundNumber() + '</div>' +
-      '<div class="name" style="color:var(--ink)">' + escapeHtml(p.name) + ' is up</div></div></div></div>';
-    html += '<div class="viewer-score"><div class="l">Counting this move…</div><div class="big">' + pendingTotal() + '</div>' +
-      '<div class="l">' + (pend.qwirkles ? '⭐ Qwirkle' + (pend.qwirkles > 1 ? ' ×' + pend.qwirkles : '') + ' ' : '') +
-      (pend.wentOut ? '🏁 going out (+6)' : '') + '</div></div>';
-    html += '<p class="note" style="margin-top:10px;">🔴 Live. Only the host can enter scores.</p>';
-    els.turnPanel.innerHTML = html;
+    $('turn-panel').innerHTML = html;
+    if ($('rematch-btn')) $('rematch-btn').addEventListener('click', () => mutate((st) => {
+      if (st.status !== 'finished') return false;
+      st.status = 'playing'; st.turns = []; st.current = st.firstPlayer; st.pending = freshPending();
+    }));
+    if ($('to-lobby-btn')) $('to-lobby-btn').addEventListener('click', () => mutate((st) => {
+      st.status = 'lobby'; st.turns = []; st.current = st.firstPlayer; st.pending = freshPending();
+    }));
   }
 
   // ---------- Leaderboard ----------
   function renderLeaderboard() {
-    var interactive = isLiveOwner && !state.finished;
-    var stats = playerStats();
-    var order = state.players.map(function (_, i) { return i; }).sort(function (a, b) {
-      return stats[b].total - stats[a].total || a - b;
-    });
-    var top = Math.max(1, stats[order[0]].total);
+    const s = game.state;
+    const stats = playerStats();
+    const order = s.players.map((_, i) => i).sort((a, b) => stats[b].total - stats[a].total || a - b);
+    const top = Math.max(1, stats[order[0]].total);
+    const before = {};
+    $('leaderboard').querySelectorAll('.lb-row').forEach((row) => { before[row.dataset.p] = row.getBoundingClientRect().top; });
 
-    // FLIP: remember where each row was so reordering animates.
-    var before = {};
-    els.leaderboard.querySelectorAll('.lb-row').forEach(function (row) {
-      before[row.dataset.p] = row.getBoundingClientRect().top;
-    });
-
-    var html = '';
-    var rank = 0, prevTotal = null;
-    order.forEach(function (i, pos) {
-      var p = state.players[i], s = stats[i];
-      if (s.total !== prevTotal) { rank = pos + 1; prevTotal = s.total; }
-      var isUp = !state.finished && i === state.current;
-      var meta = s.turns
-        ? 'Last ' + (s.last.swap ? 'swap' : '+' + turnTotal(s.last)) + ' · Best ' + s.best + ' · Avg ' + (s.total / s.turns).toFixed(1)
-        : 'No moves yet';
-      html += '<div class="lb-row' + (isUp ? ' is-up' : '') + (rank === 1 && s.total > 0 ? ' leader' : '') +
-        (interactive ? ' interactive' : '') + '" data-p="' + i + '" style="--pc:' + p.color + '">';
-      html += '<div class="rank">' + (rank === 1 && s.total > 0 ? '👑' : rank) + '</div>';
-      html += '<div class="lb-main"><div class="lb-name"><span class="dot" style="background:' + p.color + '"></span>' +
+    let html = '', rank = 0, prevTotal = null;
+    order.forEach((i, pos) => {
+      const p = s.players[i], st = stats[i];
+      if (st.total !== prevTotal) { rank = pos + 1; prevTotal = st.total; }
+      const isUp = s.status === 'playing' && i === s.current;
+      const leader = rank === 1 && st.total > 0;
+      const meta = st.turns ? 'Last ' + (st.last.swap ? 'swap' : '+' + turnTotal(st.last)) + ' · Best ' + st.best + ' · Avg ' + (st.total / st.turns).toFixed(1) : 'No moves yet';
+      html += '<div class="lb-row' + (isUp ? ' is-up' : '') + '" data-p="' + i + '" style="--pc:' + p.color + '">' +
+        '<div class="rank">' + (leader ? '👑' : rank) + '</div>' +
+        '<div class="lb-main"><div class="lb-name"><span class="dot" style="background:' + p.color + '"></span>' +
         '<span class="nm">' + escapeHtml(p.name) + '</span>' +
-        (s.qwirkles ? '<span class="qw-tag">⭐' + (s.qwirkles > 1 ? s.qwirkles : '') + '</span>' : '') +
-        (isUp ? '<span class="up-tag">UP</span>' : '') + '</div>';
-      html += '<div class="bar"><span style="width:' + Math.round((s.total / top) * 100) + '%;background:' + p.color + '"></span></div>';
-      html += '<div class="lb-meta">' + meta + '</div></div>';
-      html += '<div class="lb-total">' + s.total + '</div>';
-      if (lastPop && lastPop.p === i) html += '<span class="pop">' + escapeHtml(lastPop.text) + '</span>';
-      html += '</div>';
+        (mine.includes(p.id) ? '<span class="you-tag">YOU</span>' : '') +
+        (st.qwirkles ? '<span class="qw-tag">⭐' + (st.qwirkles > 1 ? st.qwirkles : '') + '</span>' : '') +
+        (isUp ? '<span class="up-tag">UP</span>' : '') + '</div>' +
+        '<div class="bar"><span style="width:' + Math.round((st.total / top) * 100) + '%;background:' + p.color + '"></span></div>' +
+        '<div class="lb-meta">' + meta + '</div></div>' +
+        '<div class="lb-total">' + st.total + '</div>' +
+        (lastPop && lastPop.p === i ? '<span class="pop">' + escapeHtml(lastPop.text) + '</span>' : '') +
+        '</div>';
     });
-    els.leaderboard.innerHTML = html;
+    $('leaderboard').innerHTML = html;
     lastPop = null;
 
-    els.leaderboard.querySelectorAll('.lb-row').forEach(function (row) {
-      var old = before[row.dataset.p];
-      if (old !== undefined) {
-        var delta = old - row.getBoundingClientRect().top;
-        if (delta) {
-          row.style.transition = 'none';
-          row.style.transform = 'translateY(' + delta + 'px)';
-          requestAnimationFrame(function () {
-            requestAnimationFrame(function () {
-              row.style.transition = 'transform 0.5s cubic-bezier(.2,.8,.2,1)';
-              row.style.transform = '';
-            });
-          });
-        }
-      }
-      if (interactive) {
-        row.addEventListener('click', function () {
-          state.current = parseInt(row.dataset.p, 10);
-          save(true);
-          renderTurnPanel();
-          renderLeaderboard();
-        });
-      }
+    // FLIP: slide rows to their new rank.
+    $('leaderboard').querySelectorAll('.lb-row').forEach((row) => {
+      const old = before[row.dataset.p];
+      if (old === undefined) return;
+      const delta = old - row.getBoundingClientRect().top;
+      if (!delta) return;
+      row.style.transition = 'none';
+      row.style.transform = 'translateY(' + delta + 'px)';
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        row.style.transition = 'transform 0.5s cubic-bezier(.2,.8,.2,1)';
+        row.style.transform = '';
+      }));
     });
 
-    // Summary line
-    var totalQ = stats.reduce(function (a, s) { return a + s.qwirkles; }, 0);
-    var parts = state.turns.length ? [state.turns.length + ' move' + (state.turns.length > 1 ? 's' : '') + ' played'] : ['No moves yet'];
-    if (stats.length > 1 && state.turns.length) {
-      var lead = stats[order[0]].total - stats[order[1]].total;
-      parts.push(lead > 0 ? escapeHtml(state.players[order[0]].name) + ' leads by ' + lead : 'Tied at the top');
+    const totalQ = stats.reduce((a, x) => a + x.qwirkles, 0);
+    const parts = s.turns.length ? [s.turns.length + ' move' + (s.turns.length > 1 ? 's' : '') + ' played'] : ['No moves yet'];
+    if (s.players.length > 1 && s.turns.length) {
+      const lead = stats[order[0]].total - stats[order[1]].total;
+      parts.push(lead > 0 ? escapeHtml(s.players[order[0]].name) + ' leads by ' + lead : 'Tied at the top');
     }
     if (totalQ) parts.push(totalQ + ' Qwirkle' + (totalQ > 1 ? 's' : '') + ' ⭐');
-    els.lbSummary.innerHTML = parts.join(' · ');
-    if (interactive) els.lbSummary.innerHTML += '<br>Tap a player to make it their turn.';
+    $('lb-summary').innerHTML = parts.join(' · ');
+    if (scorerMode() === 'viewer') updateViewerScore();
   }
 
   // ---------- Turn log ----------
   function renderLog() {
-    var interactive = isLiveOwner;
-    els.logActions.style.display = interactive && state.turns.length ? 'flex' : 'none';
-    els.logHint.style.display = interactive && state.turns.length ? 'block' : 'none';
-    if (!state.turns.length) {
-      els.turnLog.innerHTML = '<p class="empty-state">Moves will show up here as you score them.</p>';
-      return;
-    }
-    var html = '';
-    for (var k = state.turns.length - 1; k >= 0; k--) {
-      var t = state.turns[k], p = state.players[t.p] || { name: '?', color: '#888' };
-      var tags = [];
+    const s = game.state;
+    const interactive = amPlayer();
+    $('log-actions').hidden = !(interactive && s.turns.length);
+    $('log-hint').hidden = !(interactive && s.turns.length);
+    if (!s.turns.length) { $('turn-log').innerHTML = '<p class="empty-state">Moves show up here as they’re scored.</p>'; return; }
+    let html = '';
+    for (let k = s.turns.length - 1; k >= 0; k--) {
+      const t = s.turns[k], p = s.players[t.p] || { name: '?', color: '#888' };
+      const tags = [];
       if (t.qwirkles) tags.push('⭐ QWIRKLE' + (t.qwirkles > 1 ? ' ×' + t.qwirkles : ''));
       if (t.wentOut) tags.push('🏁 +6');
       if (t.swap) tags.push('⇄ swap');
       html += '<div class="log-row' + (interactive ? ' interactive' : '') + '" data-k="' + k + '">' +
         '<span class="t">#' + (k + 1) + '</span>' +
         '<span class="who"><span class="dot" style="background:' + p.color + '"></span><span class="nm">' + escapeHtml(p.name) + '</span></span>' +
-        '<span class="tags">' + tags.join(' ') + '</span>' +
-        '<span class="pts">+' + turnTotal(t) + '</span></div>';
+        '<span class="tags">' + tags.join(' ') + '</span><span class="pts">+' + turnTotal(t) + '</span></div>';
     }
-    els.turnLog.innerHTML = html;
-    if (interactive) {
-      els.turnLog.querySelectorAll('.log-row').forEach(function (row) {
-        row.addEventListener('click', function () { openEditModal(parseInt(row.dataset.k, 10)); });
-      });
-    }
+    $('turn-log').innerHTML = html;
+    if (interactive) $('turn-log').querySelectorAll('.log-row').forEach((row) => row.addEventListener('click', () => openEditModal(parseInt(row.dataset.k, 10))));
   }
+
+  $('undo-btn').addEventListener('click', () => {
+    const s = game.state;
+    if (!s.turns.length) return;
+    const t = s.turns[s.turns.length - 1];
+    const who = s.players[t.p] ? s.players[t.p].name : '?';
+    if (!confirm('Undo ' + who + '’s last move (+' + turnTotal(t) + ')? It goes back to ' + who + ' to re-enter.')) return;
+    const n = s.turns.length;
+    mutate((st) => {
+      if (st.turns.length !== n) return false;
+      const last = st.turns.pop();
+      st.current = last.p;
+      st.status = 'playing';
+      st.pending = last.swap ? freshPending() : { score: last.score, qwirkles: last.qwirkles || 0, wentOut: !!last.wentOut };
+    });
+    draft = null;
+  });
 
   // ---------- Edit a past turn ----------
-  var editingK = null;
+  let editingK = null;
   function openEditModal(k) {
+    const s = game.state;
+    const t = s.turns[k];
     editingK = k;
-    var t = state.turns[k];
-    els.editModalTitle.textContent = 'Edit turn #' + (k + 1);
-    var html = '<div class="field"><label for="edit-player">Player</label><select id="edit-player">' +
-      state.players.map(function (p, i) {
-        return '<option value="' + i + '"' + (i === t.p ? ' selected' : '') + '>' + escapeHtml(p.name) + '</option>';
-      }).join('') + '</select></div>';
-    html += '<div class="field"><label for="edit-score">Points for the move (not counting the went-out bonus)</label>' +
-      '<input type="number" id="edit-score" min="0" max="' + MAX_TURN + '" inputmode="numeric" value="' + t.score + '" /></div>';
-    html += '<div class="field"><label for="edit-qwirkles">Qwirkles made this move</label>' +
-      '<input type="number" id="edit-qwirkles" min="0" max="4" inputmode="numeric" value="' + (t.qwirkles || 0) + '" /></div>';
-    html += '<label class="check-row"><input type="checkbox" id="edit-out"' + (t.wentOut ? ' checked' : '') + ' /> Went out (+6, ends the game)</label>';
-    html += '<button class="btn-danger" id="delete-turn-btn" type="button" style="width:100%;margin-top:14px;">Delete this turn</button>';
-    els.editModalBody.innerHTML = html;
-    els.editModal.classList.add('open');
-    selectOnActivate(document.getElementById('edit-score'));
-    selectOnActivate(document.getElementById('edit-qwirkles'));
-    document.getElementById('delete-turn-btn').addEventListener('click', function () {
+    $('edit-modal-title').textContent = 'Edit turn #' + (k + 1);
+    $('edit-modal-body').innerHTML =
+      '<div class="field"><label for="edit-player">Player</label><select id="edit-player">' +
+      s.players.map((p, i) => '<option value="' + i + '"' + (i === t.p ? ' selected' : '') + '>' + escapeHtml(p.name) + '</option>').join('') + '</select></div>' +
+      '<div class="field"><label for="edit-score">Points for the move (not counting the went-out bonus)</label>' +
+      '<input type="number" id="edit-score" min="0" max="' + MAX_TURN + '" inputmode="numeric" value="' + t.score + '" /></div>' +
+      '<div class="field"><label for="edit-qwirkles">Qwirkles made this move</label>' +
+      '<input type="number" id="edit-qwirkles" min="0" max="4" inputmode="numeric" value="' + (t.qwirkles || 0) + '" /></div>' +
+      '<label class="check-row"><input type="checkbox" id="edit-out"' + (t.wentOut ? ' checked' : '') + ' /> Went out (+6, ends the game)</label>' +
+      '<button class="btn-danger" id="delete-turn-btn" type="button" style="width:100%;margin-top:14px;">Delete this turn</button>';
+    $('edit-modal').classList.add('open');
+    selectOnActivate($('edit-score'));
+    selectOnActivate($('edit-qwirkles'));
+    $('delete-turn-btn').addEventListener('click', () => {
       if (!confirm('Delete turn #' + (k + 1) + '?')) return;
-      state.turns.splice(k, 1);
-      if (!state.turns.some(function (x) { return x.wentOut; })) state.finished = false;
+      const n = s.turns.length;
       closeEditModal();
-      save(true);
-      renderAll();
-    });
-  }
-  function closeEditModal() { els.editModal.classList.remove('open'); editingK = null; }
-  els.editCancelBtn.addEventListener('click', closeEditModal);
-  els.editModal.addEventListener('click', function (e) { if (e.target === els.editModal) closeEditModal(); });
-  els.editSaveBtn.addEventListener('click', function () {
-    if (editingK === null) return;
-    var t = state.turns[editingK];
-    t.p = parseInt(document.getElementById('edit-player').value, 10) || 0;
-    t.score = clamp(parseInt(document.getElementById('edit-score').value, 10) || 0, 0, MAX_TURN);
-    t.qwirkles = clamp(parseInt(document.getElementById('edit-qwirkles').value, 10) || 0, 0, Math.floor(t.score / QWIRKLE_POINTS));
-    t.wentOut = document.getElementById('edit-out').checked;
-    t.swap = !!t.swap && t.score === 0 && !t.wentOut;
-    state.finished = state.turns.some(function (x) { return x.wentOut; });
-    closeEditModal();
-    save(true);
-    renderAll();
-  });
-
-  // ---------- Help, speak, top actions ----------
-  function openHelp() { els.helpModal.classList.add('open'); }
-  function closeHelp() { els.helpModal.classList.remove('open'); }
-  els.helpBtnSetup.addEventListener('click', openHelp);
-  els.helpBtnGame.addEventListener('click', openHelp);
-  els.helpCloseBtn.addEventListener('click', closeHelp);
-  els.helpModal.addEventListener('click', function (e) { if (e.target === els.helpModal) closeHelp(); });
-
-  if (!('speechSynthesis' in window)) els.speakBtn.style.display = 'none';
-  els.speakBtn.addEventListener('click', function () {
-    var stats = playerStats();
-    var order = state.players.map(function (_, i) { return i; }).sort(function (a, b) { return stats[b].total - stats[a].total; });
-    var parts = order.map(function (i, pos) {
-      var t = stats[i].total;
-      return state.players[i].name + (pos === 0 && t > 0 ? ' leads with ' : ' has ') + t + ' point' + (t === 1 ? '' : 's');
-    });
-    if (!state.finished) parts.push('It is ' + state.players[state.current].name + "'s turn");
-    var u = new SpeechSynthesisUtterance(parts.join('. '));
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
-  });
-
-  els.undoBtn.addEventListener('click', undoLastTurn);
-
-  function resetScores(skipConfirm) {
-    if (!skipConfirm && !confirm('Reset all scores but keep the same players?')) return;
-    state.turns = [];
-    state.current = state.firstPlayer || 0;
-    state.pending = freshPending();
-    state.finished = false;
-    seenTurnCount = 0;
-    save(true);
-    renderAll();
-  }
-  els.resetGameBtn.addEventListener('click', function () { resetScores(false); });
-  els.newGameBtn.addEventListener('click', function () {
-    if (!confirm('Start a brand new game? This one will be cleared.')) return;
-    setupNames = state.players.map(function (p) { return p.name; });
-    els.playerCount.value = setupNames.length;
-    state = null;
-    clearSave();
-    renderPlayerList();
-    showSetupScreen();
-  });
-
-  // ---------- Screens ----------
-  function renderAll() {
-    if (isLiveOwner) renderTurnPanel(); else renderTurnPanelReadOnly();
-    renderLeaderboard();
-    renderLog();
-  }
-  function showGameScreen() {
-    els.setupScreen.style.display = 'none';
-    els.waitingScreen.style.display = 'none';
-    els.gameScreen.style.display = 'block';
-    els.topActions.style.display = isLiveOwner ? 'flex' : 'none';
-    renderAll();
-    if (liveDb) showLiveIndicator();
-  }
-  function showSetupScreen() {
-    els.setupScreen.style.display = 'block';
-    els.waitingScreen.style.display = 'none';
-    els.gameScreen.style.display = 'none';
-    if (liveDb) showLiveIndicator();
-  }
-  function showWaitingScreen() {
-    els.setupScreen.style.display = 'none';
-    els.gameScreen.style.display = 'none';
-    els.waitingScreen.style.display = 'block';
-    if (liveDb) showLiveIndicator();
-  }
-
-  // ---------- Init ----------
-  function initLocal() {
-    var saved = load();
-    if (isValidState(saved)) {
-      state = normalizeLoadedState(saved);
-      seenTurnCount = state.turns.length;
-      showGameScreen();
-    } else {
-      renderPlayerList();
-      showSetupScreen();
-    }
-  }
-
-  function applyLiveSnapshot(snap) {
-    var data = snap.exists ? snap.data() : null;
-    if (isValidState(data)) {
-      // The host's own echo: keep local state (it's the source of truth) unless this is the first load.
-      if (isLiveOwner && state) return;
-      var incoming = normalizeLoadedState(data);
-      if (!isLiveOwner && seenTurnCount !== null && incoming.turns.length > seenTurnCount) {
-        var t = incoming.turns[incoming.turns.length - 1];
-        lastPop = { p: t.p, text: t.swap ? 'swap' : '+' + turnTotal(t) };
-        if (t.qwirkles) setTimeout(function () { celebrate('QWIRKLE!'); }, 50);
-        else if (t.wentOut) setTimeout(function () { celebrate('GAME OVER!'); }, 50);
-      }
-      seenTurnCount = incoming.turns.length;
-      state = incoming;
-      showGameScreen();
-    } else {
-      if (isLiveOwner && state) return;
-      state = null;
-      seenTurnCount = null;
-      if (isLiveOwner) { renderPlayerList(); showSetupScreen(); } else { showWaitingScreen(); }
-    }
-  }
-
-  function initApp() {
-    if (!liveAvailable()) { initLocal(); return; }
-    window.claude.use('db').then(function (db) {
-      if (!db) { initLocal(); return; }
-      liveDb = db;
-      window.claude.use('user').catch(function () { return null; }).then(function (user) {
-        return user ? user.isOwner().catch(function () { return true; }) : true;
-      }).then(function (owner) {
-        isLiveOwner = owner;
-        liveDb.doc(LIVE_PATH).onSnapshot(applyLiveSnapshot, function () {
-          liveDb = null;
-          if (!state) initLocal();
-        });
+      mutate((st) => {
+        if (st.turns.length !== n) return false;
+        st.turns.splice(k, 1);
+        if (!st.turns.some((x) => x.wentOut)) st.status = 'playing';
       });
-    }).catch(function () { initLocal(); });
+    });
   }
+  function closeEditModal() { $('edit-modal').classList.remove('open'); editingK = null; }
+  $('edit-cancel-btn').addEventListener('click', closeEditModal);
+  $('edit-modal').addEventListener('click', (e) => { if (e.target === $('edit-modal')) closeEditModal(); });
+  $('edit-save-btn').addEventListener('click', () => {
+    if (editingK === null) return;
+    const k = editingK, n = game.state.turns.length;
+    const p = parseInt($('edit-player').value, 10) || 0;
+    const score = clamp(parseInt($('edit-score').value, 10) || 0, 0, MAX_TURN);
+    const qwirkles = clamp(parseInt($('edit-qwirkles').value, 10) || 0, 0, Math.floor(score / QWIRKLE_POINTS));
+    const wentOut = $('edit-out').checked;
+    closeEditModal();
+    mutate((st) => {
+      if (st.turns.length !== n) return false;
+      const t = st.turns[k];
+      t.p = p; t.score = score; t.qwirkles = qwirkles; t.wentOut = wentOut;
+      t.swap = !!t.swap && score === 0 && !wentOut;
+      const anyOut = st.turns.some((x) => x.wentOut);
+      st.status = anyOut ? 'finished' : 'playing';
+    });
+  });
 
-  initApp();
+  // ---------- Help, speak, invite, leave ----------
+  const openHelp = () => $('help-modal').classList.add('open');
+  const closeHelp = () => $('help-modal').classList.remove('open');
+  ['help-btn-home', 'help-btn-game'].forEach((id) => $(id).addEventListener('click', openHelp));
+  $('help-close-btn').addEventListener('click', closeHelp);
+  $('help-modal').addEventListener('click', (e) => { if (e.target === $('help-modal')) closeHelp(); });
+
+  if (!('speechSynthesis' in window)) $('speak-btn').hidden = true;
+  $('speak-btn').addEventListener('click', () => {
+    const s = game.state, stats = playerStats();
+    const order = s.players.map((_, i) => i).sort((a, b) => stats[b].total - stats[a].total);
+    const parts = order.map((i, pos) => {
+      const t = stats[i].total;
+      return s.players[i].name + (pos === 0 && t > 0 ? ' leads with ' : ' has ') + t + ' point' + (t === 1 ? '' : 's');
+    });
+    if (s.status === 'playing') parts.push('It is ' + s.players[s.current].name + "'s turn");
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(parts.join('. ')));
+  });
+
+  $('invite-btn').addEventListener('click', () => {
+    $('invite-modal-code').textContent = code;
+    drawQr('invite-qr', code);
+    $('invite-modal').classList.add('open');
+  });
+  $('invite-close-btn').addEventListener('click', () => $('invite-modal').classList.remove('open'));
+  $('invite-modal').addEventListener('click', (e) => { if (e.target === $('invite-modal')) $('invite-modal').classList.remove('open'); });
+  $('invite-share-btn').addEventListener('click', shareLink);
+  $('invite-copy-btn').addEventListener('click', copyLink);
+  if (!navigator.share) $('invite-share-btn').hidden = true;
+  $('leave-btn').addEventListener('click', () => {
+    if (confirm('Leave this game? The game keeps going for everyone else, and you can rejoin with the same code and name.')) leaveGame();
+  });
+
+  // Phones pause pages in the background; catch up as soon as the page is visible again.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && code) backend.load(code).then((r) => r && applyRemote(r)).catch(() => {});
+  });
+
+  // ---------- Start ----------
+  (async function init() {
+    const params = new URLSearchParams(location.search);
+    const urlCode = (params.get('g') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (urlCode) {
+      const known = getMineMap()[urlCode];
+      try {
+        if (known && known.length && await openGame(urlCode)) return;
+      } catch (e) { /* fall through to the join screen */ }
+      showHome(urlCode);
+      if (!nameInput.value) nameInput.focus();
+      return;
+    }
+    showHome(null);
+  })();
 })();
 </script>
 </body>
