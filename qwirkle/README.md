@@ -3,16 +3,25 @@
 Everyone at the table opens the link on their own phone, types their name, and joins a lobby.
 Once everyone is in, anyone taps **Start the game**. Every phone then switches to the live scoring page.
 
-Once merged to `main`, GitHub Pages serves it at
-**https://joshruhlin-cyber.github.io/Ruhlin-applications/qwirkle/**
+Live at **https://joshruhlin-cyber.github.io/Ruhlin-applications/qwirkle/**.
+To change that address (for example, to remove your name from it), see
+[Links and your name](../README.md#links-and-your-name) in the main README.
 
 ## One-time setup (online play)
 
 Online play uses the same Supabase project as Step Squad (`config.js` is already filled in).
 Before the first game:
 
-1. Open the Supabase project → **SQL Editor**.
-2. Paste in all of [`supabase/schema.sql`](./supabase/schema.sql) and click **Run**.
+1. Open the Supabase project → **SQL Editor** (left sidebar, `>_` icon), or go straight to
+   https://supabase.com/dashboard/project/fbfvkxmxjchkrmwmgchj/sql/new
+2. Paste in all of [`supabase/schema.sql`](./supabase/schema.sql) and click **Run**. Supabase warns about
+   "destructive operations". That's the `drop policy if exists` line and the 30-day cleanup of old games,
+   both only in the Qwirkle table, so click **Run query**. Expect "Success. No rows returned."
+
+✅ Done on the Step Squad project.
+
+Free Supabase projects **pause after about a week of no use**. If games suddenly won't create or join,
+open the Supabase dashboard and click **Restore project**. The URL and key stay the same, so nothing in the app changes.
 
 That adds one table (`qwirkle_games`) and two functions. It doesn't touch any Step Squad tables.
 Until it's run, "Create a new game" shows an error. If `config.js` is blank or Supabase can't load,
