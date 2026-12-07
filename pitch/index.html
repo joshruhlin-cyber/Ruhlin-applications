@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>10-Point Pitch — Scorekeeper</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --felt: #0b3d24;
+    --felt-2: #0f4d2e;
+    --panel: #123a28;
+    --ink: #eef7f0;
+    --muted: #a9c2b2;
+    --accent: #e8c14a;
+    --accent-2: #4ade80;
+    --danger: #f87171;
+    --border: #2a6b47;
+    --card-bg: #fbfaf5;
+    --red: #c8102e;
+    --black: #1b1b1b;
+  }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: radial-gradient(ellipse at top, var(--felt-2), var(--felt) 70%);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 16px;
+    padding-bottom: 60px;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+
+  header.app-header { text-align: center; margin-bottom: 18px; }
+  header.app-header h1 { font-size: clamp(1.4rem, 5vw, 2rem); font-weight: 800; letter-spacing: -0.5px; }
+  header.app-header h1 span { color: var(--accent); }
+  header.app-header p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+
+  .panel {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 16px;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.25);
+  }
+  .panel h2 {
+    font-size: 1.05rem; margin-bottom: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .panel h3 { font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin: 14px 0 8px; }
+  .panel h3:first-of-type { margin-top: 0; }
+
+  label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+  input[type="number"], input[type="text"] {
+    width: 100%; background: #0d2b1c; border: 1px solid var(--border);
+    border-radius: 8px; color: var(--ink); padding: 9px 10px; font-size: 1rem;
+  }
+  input:focus { outline: none; border-color: var(--accent-2); }
+  .field { margin-bottom: 12px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .row > .field { flex: 1; min-width: 120px; }
+
+  button {
+    cursor: pointer; border: none; border-radius: 10px; padding: 11px 18px;
+    font-size: 0.95rem; font-weight: 700; transition: transform 0.1s, filter 0.15s;
+    font-family: inherit;
+  }
+  button:active { transform: scale(0.97); }
+  .btn-primary { background: var(--accent-2); color: #0b2417; width: 100%; }
+  .btn-primary:disabled { background: #3a4a40; color: #7c8d83; cursor: not-allowed; }
+  .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--ink); }
+  .btn-danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+  .btn-small { padding: 6px 12px; font-size: 0.8rem; }
+  .btn-help {
+    background: transparent; border: 1px solid var(--border); color: var(--accent);
+    font-size: 0.72rem; font-weight: 700; padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .top-actions { display: flex; gap: 10px; margin-bottom: 16px; }
+  .top-actions button { flex: 1; }
+
+  .side-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .side-row { display: flex; align-items: center; gap: 8px; }
+  .side-row .swatch { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  .side-row button { padding: 6px 10px; }
+  .add-btn { background: transparent; border: 1px dashed var(--border); color: var(--muted); width: 100%; padding: 8px; }
+
+  /* ---------- Chips (tap-to-pick buttons) ---------- */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    background: #0d2b1c; border: 1.5px solid var(--border); color: var(--ink);
+    padding: 8px 12px; border-radius: 999px; font-size: 0.88rem; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .chip.on { border-color: var(--accent); background: rgba(232,193,74,0.16); color: var(--accent); }
+  .chip.suit { font-size: 1.25rem; padding: 4px 14px; line-height: 1.2; }
+  .chip.suit.red { color: var(--red); }
+  .chip.suit.blk { color: #d8e2dc; }
+  .chip.suit.on { background: var(--card-bg); }
+  .chip.suit.on.blk { color: var(--black); }
+
+  /* ---------- Totals ---------- */
+  .totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .total-card {
+    border: 1px solid var(--border); border-radius: 12px; padding: 12px; position: relative; overflow: hidden;
+    background: rgba(0,0,0,0.15);
+  }
+  .total-card.lead { border-color: var(--accent); }
+  .total-card .nm { font-size: 0.85rem; font-weight: 700; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .total-card .sc { font-size: 2.2rem; font-weight: 800; line-height: 1.1; margin-top: 2px; }
+  .total-card .sc.neg { color: var(--danger); }
+  .total-card .to-go { font-size: 0.72rem; color: var(--muted); }
+  .bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,0.08); margin-top: 8px; }
+  .bar > i { display: block; height: 100%; border-radius: 3px; }
+
+  .winner-banner {
+    text-align: center; padding: 16px; border-radius: 12px; margin-bottom: 14px;
+    background: linear-gradient(135deg, rgba(232,193,74,0.25), rgba(74,222,128,0.15));
+    border: 1px solid var(--accent);
+  }
+  .winner-banner .big { font-size: 1.5rem; font-weight: 800; color: var(--accent); }
+  .winner-banner p { color: var(--muted); font-size: 0.85rem; margin: 4px 0 12px; }
+
+  /* ---------- Point cards ---------- */
+  .total-ten {
+    font-size: 0.82rem; color: var(--muted); margin-bottom: 10px;
+  }
+  .total-ten b { color: var(--accent); }
+  .pt-list { display: flex; flex-direction: column; gap: 8px; }
+  .pt {
+    display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: start;
+    padding: 10px; border-radius: 12px; background: rgba(0,0,0,0.18); border: 1px solid rgba(255,255,255,0.06);
+  }
+  .pt.special { border-color: rgba(232,193,74,0.55); background: rgba(232,193,74,0.07); }
+  .mini-card {
+    width: 52px; height: 72px; border-radius: 7px; background: var(--card-bg);
+    color: var(--black); display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 800; box-shadow: 0 2px 6px rgba(0,0,0,0.35); position: relative; line-height: 1;
+  }
+  .mini-card .r { font-size: 1.25rem; }
+  .mini-card .s { font-size: 1.35rem; margin-top: 2px; }
+  .mini-card.red { color: var(--red); }
+  .mini-card.joker .r { font-size: 0.58rem; letter-spacing: 0.5px; }
+  .mini-card.joker .s { font-size: 1.6rem; }
+  .pt-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pt-name { font-weight: 800; font-size: 1rem; }
+  .val {
+    font-size: 0.75rem; font-weight: 800; padding: 2px 9px; border-radius: 999px;
+    background: var(--accent-2); color: #0b2417; white-space: nowrap;
+  }
+  .val.three { background: var(--accent); color: #1a2e1f; font-size: 0.85rem; }
+  .tag-keeper {
+    font-size: 0.7rem; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+    background: #7c3aed; color: #fff; letter-spacing: 0.4px;
+  }
+  .pt-desc { font-size: 0.78rem; color: var(--muted); margin: 3px 0 8px; }
+  .pt .chips .chip { padding: 6px 11px; font-size: 0.82rem; }
+  .pt .chips .chip.none { color: var(--muted); font-weight: 600; }
+  .pt .chips .chip.none.on { color: var(--ink); border-color: var(--muted); background: rgba(255,255,255,0.06); }
+
+  .tally {
+    margin-top: 14px; padding: 12px; border-radius: 10px; background: rgba(255,255,255,0.04);
+    font-size: 0.9rem;
+  }
+  .tally-row { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; }
+  .tally-row .lbl { display: flex; align-items: center; gap: 6px; }
+  .tally-row .d { font-weight: 800; }
+  .pos { color: var(--accent-2); }
+  .neg { color: var(--danger); }
+  .tally .verdict { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); font-weight: 700; }
+  .tally .unassigned { color: var(--muted); font-size: 0.78rem; margin-top: 4px; }
+
+  .hand-actions { display: flex; gap: 10px; margin-top: 14px; }
+  .hand-actions .btn-primary { flex: 2; }
+  .hand-actions .btn-secondary, .hand-actions .btn-danger { flex: 1; }
+
+  /* ---------- History ---------- */
+  .hist-wrap { overflow-x: auto; }
+  table.hist { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+  table.hist th, table.hist td { padding: 6px 4px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.06); white-space: nowrap; }
+  table.hist th { color: var(--accent); font-size: 0.72rem; }
+  table.hist td.l, table.hist th.l { text-align: left; }
+  table.hist tbody tr { cursor: pointer; }
+  table.hist tbody tr:hover { background: rgba(255,255,255,0.04); }
+  table.hist tbody tr.editing { background: rgba(232,193,74,0.12); }
+  table.hist .run { display: block; font-size: 0.66rem; color: var(--muted); }
+  .set-tag { font-size: 0.62rem; font-weight: 800; color: var(--danger); border: 1px solid var(--danger); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+  .empty-state { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 14px 0; }
+  .hint { color: var(--muted); font-size: 0.75rem; margin-top: 8px; text-align: center; }
+
+  /* ---------- Modal ---------- */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 20px; max-width: 460px; width: 100%; max-height: 88vh; overflow-y: auto;
+  }
+  .modal h3 { margin-bottom: 10px; }
+  .modal p, .modal li { font-size: 0.88rem; color: var(--ink); line-height: 1.45; }
+  .modal ul { margin: 6px 0 10px 18px; }
+  .modal .sub { color: var(--muted); }
+  .rank-row { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 12px; }
+  .rank-row span {
+    background: var(--card-bg); color: var(--black); font-weight: 800; font-size: 0.78rem;
+    border-radius: 5px; padding: 4px 6px; min-width: 26px; text-align: center;
+  }
+  .rank-row span.pt-c { outline: 2px solid var(--accent-2); }
+  .rank-row span.pt3 { outline: 3px solid var(--accent); }
+  .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+  .modal-actions button { flex: 1; }
+
+  .footer-note { text-align: center; color: var(--muted); font-size: 0.75rem; margin-top: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="app-header">
+    <h1>10-Point <span>Pitch</span></h1>
+    <p>Scorekeeper &amp; point-card cheat sheet</p>
+  </header>
+
+  <!-- SETUP -->
+  <div id="setup-screen">
+    <div class="panel">
+      <h2>Teams / Players</h2>
+      <p class="hint" style="text-align:left;margin:0 0 10px;">Partners share one score. Use one row per team (e.g. "Josh &amp; Amy"), or one row per person if you play cutthroat.</p>
+      <div class="side-list" id="side-list"></div>
+      <button class="add-btn" id="add-side-btn" type="button">+ Add team / player</button>
+    </div>
+
+    <div class="panel">
+      <h2>Rules</h2>
+      <div class="row">
+        <div class="field">
+          <label for="target">Play to</label>
+          <input type="number" id="target" min="10" max="200" value="52" inputmode="numeric" />
+        </div>
+        <div class="field">
+          <label for="min-bid">Minimum bid</label>
+          <input type="number" id="min-bid" min="1" max="10" value="4" inputmode="numeric" />
+        </div>
+      </div>
+      <button class="btn-help" id="help-btn-setup" type="button">📖 Point cards &amp; rules</button>
+    </div>
+
+    <button class="btn-primary" id="start-btn" type="button">Start Game</button>
+    <p class="footer-note">Scores are saved on this device, so a refresh won't lose them.</p>
+  </div>
+
+  <!-- GAME -->
+  <div id="game-screen" style="display:none;">
+    <div class="top-actions">
+      <button class="btn-secondary btn-small" id="new-game-btn" type="button">↺ New Game</button>
+      <button class="btn-help" id="help-btn-game" type="button">📖 Rules</button>
+    </div>
+
+    <div class="panel">
+      <div id="winner"></div>
+      <h2>Score <span class="hint" id="target-note" style="margin:0;"></span></h2>
+      <div class="totals" id="totals"></div>
+    </div>
+
+    <div class="panel" id="hand-panel"></div>
+
+    <div class="panel">
+      <h2>Hands Played</h2>
+      <div class="hist-wrap"><table class="hist" id="hist"></table></div>
+      <p class="empty-state" id="hist-empty">No hands scored yet.</p>
+      <p class="hint" id="hist-hint" style="display:none;">Tap a hand to fix or delete it.</p>
+    </div>
+  </div>
+</div>
+
+<!-- RULES MODAL -->
+<div class="modal-backdrop" id="help-modal">
+  <div class="modal">
+    <h3>📖 10-Point Pitch: what scores</h3>
+    <p>There are <b>10 points</b> in every hand, all in the trump suit (plus the jokers):</p>
+    <ul>
+      <li><b>Ace</b> of trump: 1</li>
+      <li><b>Jack</b> of trump: 1</li>
+      <li><b>Off-Jack</b> (the other Jack of the same color): 1</li>
+      <li><b>Joker</b>: 1 &nbsp;·&nbsp; <b>Joker</b>: 1</li>
+      <li><b>Ten</b> of trump: 1</li>
+      <li><b>Three</b> of trump: <b style="color:var(--accent)">3</b></li>
+      <li><b>Two</b> of trump: 1, <b style="color:#a78bfa">a keeper</b>. Whoever plays the 2 keeps the point, even if someone else wins that trick.</li>
+    </ul>
+    <p class="sub">Every other card is captured by whoever wins the trick it's played in.</p>
+
+    <h3 style="margin-top:14px;">Trump order (high → low)</h3>
+    <div class="rank-row">
+      <span class="pt-c">A</span><span>K</span><span>Q</span><span class="pt-c">J</span><span class="pt-c">Off-J</span><span class="pt-c">🃏</span><span class="pt-c">🃏</span><span class="pt-c">10</span><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span class="pt3">3</span><span class="pt-c">2</span>
+    </div>
+
+    <h3>Scoring a hand</h3>
+    <ul>
+      <li>The <b>bidder</b> scores the points they took if that's at least their bid. If not, they're <b>set</b> and lose the amount they bid.</li>
+      <li>Everyone else always scores whatever points they took.</li>
+      <li><b>Shoot the moon</b>: the bidder must take all 10. Make it and their score jumps to the target (a win), or to 0 if they were below zero. Miss it and they lose the game.</li>
+      <li>First to the target (52 by default) wins. If two sides cross it on the same hand, the bidder goes out first. Otherwise the higher score wins.</li>
+    </ul>
+    <div class="modal-actions"><button class="btn-primary" id="help-close" type="button">Got it</button></div>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div class="modal-backdrop" id="confirm-modal">
+  <div class="modal">
+    <h3 id="confirm-title"></h3>
+    <p id="confirm-text" class="sub"></p>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="confirm-no" type="button">Cancel</button>
+      <button class="btn-danger" id="confirm-yes" type="button">Yes</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'pitch-scorekeeper-v1';
+  var COLORS = ['#4ade80', '#60a5fa', '#f472b6', '#fbbf24', '#a78bfa', '#fb923c', '#2dd4bf', '#f87171'];
+  var MOON = 'moon';
+
+  var SUITS = [
+    { s: '♠', name: 'Spades', red: false, partner: '♣' },
+    { s: '♥', name: 'Hearts', red: true, partner: '♦' },
+    { s: '♦', name: 'Diamonds', red: true, partner: '♥' },
+    { s: '♣', name: 'Clubs', red: false, partner: '♠' }
+  ];
+
+  // In trump-rank order, high to low.
+  var POINT_CARDS = [
+    { id: 'A',   name: 'Ace',      rank: 'A',  value: 1, desc: 'Ace of trump, the highest card. Goes to whoever wins the trick.' },
+    { id: 'J',   name: 'Jack',     rank: 'J',  value: 1, desc: 'Jack of trump.' },
+    { id: 'OJ',  name: 'Off-Jack', rank: 'J',  value: 1, off: true, desc: 'The other Jack of the same color. It counts as trump.' },
+    { id: 'JK1', name: 'Joker',    rank: 'JOKER', value: 1, joker: true, desc: 'Counts as trump, ranked just below the Off-Jack.' },
+    { id: 'JK2', name: 'Joker',    rank: 'JOKER', value: 1, joker: true, desc: 'The second joker. Also trump.' },
+    { id: 'T',   name: 'Ten',      rank: '10', value: 1, desc: 'Ten of trump.' },
+    { id: 'THREE', name: 'Three',  rank: '3',  value: 3, desc: 'Worth 3 points! Goes to whoever wins the trick.' },
+    { id: 'TWO', name: 'Two',      rank: '2',  value: 1, keeper: true, desc: 'Keeper: whoever PLAYS the 2 keeps the point, even if they lose the trick.' }
+  ];
+
+  var state = null;          // { sides:[{name}], target, minBid, hands:[] }
+  var draft = null;          // hand being entered / edited
+  var editingIndex = null;   // index into state.hands when editing
+  var setupNames = ['Team 1', 'Team 2'];
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(t) {
+    return String(t).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function color(i) { return COLORS[i % COLORS.length]; }
+  function dot(i) { return '<span class="dot" style="background:' + color(i) + '"></span>'; }
+  function signed(n) { return n > 0 ? '+' + n : String(n); }
+
+  // ---------- Persistence ----------
+  function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ state: state, draft: draft, editingIndex: editingIndex })); } catch (e) {} }
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      var d = JSON.parse(raw);
+      if (d && d.state && Array.isArray(d.state.sides)) {
+        state = d.state;
+        draft = d.draft || null;
+        editingIndex = (typeof d.editingIndex === 'number' && state.hands[d.editingIndex]) ? d.editingIndex : null;
+      }
+    } catch (e) {}
+  }
+
+  // ---------- Scoring ----------
+  function blankDraft() {
+    var cards = {};
+    POINT_CARDS.forEach(function (c) { cards[c.id] = null; });
+    return { bidder: null, bid: null, trump: null, cards: cards };
+  }
+
+  function pointsTaken(hand) {
+    var pts = state.sides.map(function () { return 0; });
+    POINT_CARDS.forEach(function (c) {
+      var who = hand.cards[c.id];
+      if (who !== null && who !== undefined && pts[who] !== undefined) pts[who] += c.value;
+    });
+    return pts;
+  }
+
+  // Returns { deltas, made, moonResult } — moonResult: 'made' | 'failed' | null
+  function scoreHand(hand, totalsBefore) {
+    var pts = pointsTaken(hand);
+    var deltas = pts.slice();
+    var b = hand.bidder;
+    var res = { pts: pts, deltas: deltas, made: true, moon: null };
+    if (b === null) return res;
+    if (hand.bid === MOON) {
+      if (pts[b] === 10) {
+        res.moon = 'made';
+        var newScore = totalsBefore[b] >= 0 ? state.target : 0;
+        deltas[b] = newScore - totalsBefore[b];
+      } else {
+        res.moon = 'failed';
+        res.made = false;
+        deltas[b] = 0;
+      }
+    } else if (pts[b] < hand.bid) {
+      res.made = false;
+      deltas[b] = -hand.bid;
+    }
+    return res;
+  }
+
+  // Replays all hands; returns running totals per hand and game result.
+  function replay() {
+    var totals = state.sides.map(function () { return 0; });
+    var rows = [];
+    var result = null;
+    state.hands.forEach(function (hand, idx) {
+      var r = scoreHand(hand, totals);
+      totals = totals.map(function (t, i) { return t + r.deltas[i]; });
+      rows.push({ r: r, totals: totals.slice() });
+      if (result) return;
+      if (r.moon === 'failed') {
+        var best = null;
+        totals.forEach(function (t, i) { if (i !== hand.bidder && (best === null || t > totals[best])) best = i; });
+        result = { winner: best, hand: idx, why: esc(state.sides[hand.bidder].name) + ' shot the moon and missed.' };
+        return;
+      }
+      if (r.moon === 'made') {
+        result = totals[hand.bidder] >= state.target
+          ? { winner: hand.bidder, hand: idx, why: 'Shot the moon and made it!' } : null;
+        if (result) return;
+      }
+      var over = [];
+      totals.forEach(function (t, i) { if (t >= state.target) over.push(i); });
+      if (over.length) {
+        var w;
+        if (over.indexOf(hand.bidder) !== -1) w = hand.bidder;
+        else w = over.reduce(function (a, c) { return totals[c] > totals[a] ? c : a; }, over[0]);
+        result = { winner: w, hand: idx, why: over.length > 1 && w === hand.bidder ? 'More than one side crossed ' + state.target + '. The bidder goes out first.' : 'Reached ' + state.target + '.' };
+      }
+    });
+    return { totals: totals, rows: rows, result: result };
+  }
+
+  // ---------- Setup screen ----------
+  function renderSetup() {
+    var list = $('side-list');
+    list.innerHTML = '';
+    setupNames.forEach(function (name, i) {
+      var row = document.createElement('div');
+      row.className = 'side-row';
+      row.innerHTML = '<span class="swatch" style="background:' + color(i) + '"></span>' +
+        '<input type="text" maxlength="30" value="' + esc(name) + '" aria-label="Team ' + (i + 1) + ' name" />' +
+        (setupNames.length > 2 ? '<button class="btn-secondary" type="button" aria-label="Remove">✕</button>' : '');
+      var input = row.querySelector('input');
+      input.addEventListener('input', function () { setupNames[i] = input.value; });
+      input.addEventListener('focus', function () { input.select(); });
+      var rm = row.querySelector('button');
+      if (rm) rm.addEventListener('click', function () { setupNames.splice(i, 1); renderSetup(); });
+      list.appendChild(row);
+    });
+    $('add-side-btn').style.display = setupNames.length >= 8 ? 'none' : '';
+  }
+
+  $('add-side-btn').addEventListener('click', function () {
+    setupNames.push(setupNames.length < 2 ? 'Team ' + (setupNames.length + 1) : 'Player ' + (setupNames.length + 1));
+    renderSetup();
+    var inputs = $('side-list').querySelectorAll('input');
+    inputs[inputs.length - 1].focus();
+  });
+
+  ['target', 'min-bid'].forEach(function (id) {
+    $(id).addEventListener('focus', function () { this.select(); });
+  });
+
+  $('start-btn').addEventListener('click', function () {
+    var names = setupNames.map(function (n, i) { return n.trim() || ('Team ' + (i + 1)); });
+    var target = parseInt($('target').value, 10);
+    var minBid = parseInt($('min-bid').value, 10);
+    state = {
+      sides: names.map(function (n) { return { name: n }; }),
+      target: isNaN(target) || target < 1 ? 52 : target,
+      minBid: isNaN(minBid) || minBid < 1 || minBid > 10 ? 4 : minBid,
+      hands: []
+    };
+    draft = blankDraft();
+    editingIndex = null;
+    save();
+    showGame();
+  });
+
+  // ---------- Game screen ----------
+  function showGame() {
+    $('setup-screen').style.display = 'none';
+    $('game-screen').style.display = '';
+    if (!draft) draft = blankDraft();
+    renderGame();
+  }
+  function showSetup() {
+    $('game-screen').style.display = 'none';
+    $('setup-screen').style.display = '';
+    renderSetup();
+  }
+
+  function renderGame() {
+    var rp = replay();
+    renderTotals(rp);
+    renderHandPanel(rp);
+    renderHistory(rp);
+  }
+
+  function renderTotals(rp) {
+    $('target-note').textContent = 'first to ' + state.target;
+    var max = Math.max.apply(null, rp.totals);
+    var html = '';
+    state.sides.forEach(function (s, i) {
+      var t = rp.totals[i];
+      var pct = Math.max(0, Math.min(100, (t / state.target) * 100));
+      var lead = state.hands.length && t === max;
+      html += '<div class="total-card' + (lead ? ' lead' : '') + '">' +
+        '<div class="nm">' + dot(i) + esc(s.name) + '</div>' +
+        '<div class="sc' + (t < 0 ? ' neg' : '') + '">' + t + '</div>' +
+        '<div class="to-go">' + (t >= state.target ? 'Reached ' + state.target : (state.target - t) + ' to go') + '</div>' +
+        '<div class="bar"><i style="width:' + pct + '%;background:' + color(i) + '"></i></div>' +
+        '</div>';
+    });
+    $('totals').innerHTML = html;
+
+    var w = $('winner');
+    if (rp.result && rp.result.winner !== null) {
+      w.innerHTML = '<div class="winner-banner"><div class="big">🏆 ' + esc(state.sides[rp.result.winner].name) + ' wins!</div>' +
+        '<p>' + rp.result.why + '</p>' +
+        '<button class="btn-primary" id="rematch-btn" type="button">Play again (same teams)</button></div>';
+      $('rematch-btn').addEventListener('click', function () {
+        state.hands = []; draft = blankDraft(); editingIndex = null; save(); renderGame();
+      });
+    } else {
+      w.innerHTML = '';
+    }
+  }
+
+  function chip(label, on, attrs, extraClass) {
+    return '<button type="button" class="chip' + (on ? ' on' : '') + (extraClass ? ' ' + extraClass : '') + '" ' + attrs + '>' + label + '</button>';
+  }
+
+  function miniCard(c, trump) {
+    if (c.joker) return '<div class="mini-card joker"><span class="r">JOKER</span><span class="s">🃏</span></div>';
+    var suit = trump ? (c.off ? partnerOf(trump) : trump) : null;
+    var red = suit ? suitInfo(suit).red : false;
+    return '<div class="mini-card' + (red ? ' red' : '') + '"><span class="r">' + c.rank + '</span>' +
+      '<span class="s">' + (suit || (c.off ? '≈' : '★')) + '</span></div>';
+  }
+  function suitInfo(s) { return SUITS.filter(function (x) { return x.s === s; })[0]; }
+  function partnerOf(s) { return suitInfo(s).partner; }
+
+  function renderHandPanel(rp) {
+    var panel = $('hand-panel');
+    var gameOver = !!rp.result && editingIndex === null;
+    if (gameOver) {
+      panel.style.display = 'none';
+      return;
+    }
+    panel.style.display = '';
+    var handNo = editingIndex === null ? state.hands.length + 1 : editingIndex + 1;
+    var html = '<h2>' + (editingIndex === null ? 'Hand ' + handNo : '✏️ Editing hand ' + handNo) + '</h2>';
+
+    // Bidder
+    html += '<h3>1. Who won the bid?</h3><div class="chips">';
+    state.sides.forEach(function (s, i) {
+      html += chip(dot(i) + esc(s.name), draft.bidder === i, 'data-bidder="' + i + '"');
+    });
+    html += '</div>';
+
+    // Bid
+    html += '<h3>2. Bid</h3><div class="chips">';
+    for (var b = state.minBid; b <= 10; b++) html += chip(String(b), draft.bid === b, 'data-bid="' + b + '"');
+    html += chip('🌙 Moon', draft.bid === MOON, 'data-bid="moon"');
+    html += '</div>';
+
+    // Trump (optional)
+    html += '<h3>3. Trump suit <span style="text-transform:none;letter-spacing:0;font-weight:400">(optional, shows the exact cards)</span></h3><div class="chips">';
+    SUITS.forEach(function (s) {
+      html += chip(s.s, draft.trump === s.s, 'data-trump="' + s.s + '" aria-label="' + s.name + '"', 'suit ' + (s.red ? 'red' : 'blk'));
+    });
+    html += '</div>';
+
+    // Point cards
+    html += '<h3>4. Who took each point?</h3>';
+    html += '<p class="total-ten">10 points per hand. <b>The 3 is worth 3.</b> <span style="color:#c4b5fd;font-weight:700">The 2 is a keeper.</span> Leave a card on "Not out" if nobody had it.</p>';
+    html += '<div class="pt-list">';
+    POINT_CARDS.forEach(function (c) {
+      var who = draft.cards[c.id];
+      var name = c.name;
+      if (draft.trump && !c.joker) {
+        var suit = c.off ? partnerOf(draft.trump) : draft.trump;
+        name += ' <span style="color:' + (suitInfo(suit).red ? '#ff6b81' : 'var(--ink)') + '">' + suit + '</span>';
+      }
+      html += '<div class="pt' + (c.keeper || c.value > 1 ? ' special' : '') + '">' + miniCard(c, draft.trump) +
+        '<div><div class="pt-head"><span class="pt-name">' + name + '</span>' +
+        '<span class="val' + (c.value > 1 ? ' three' : '') + '">' + c.value + ' pt' + (c.value > 1 ? 's' : '') + '</span>' +
+        (c.keeper ? '<span class="tag-keeper">KEEPER</span>' : '') + '</div>' +
+        '<div class="pt-desc">' + c.desc + '</div><div class="chips">';
+      state.sides.forEach(function (s, i) {
+        html += chip(dot(i) + esc(s.name), who === i, 'data-card="' + c.id + '" data-side="' + i + '"');
+      });
+      html += chip('Not out', who === null, 'data-card="' + c.id + '" data-side="none"', 'none');
+      html += '</div></div></div>';
+    });
+    html += '</div>';
+
+    // Live tally
+    html += '<div class="tally" id="tally"></div>';
+
+    html += '<div class="hand-actions">';
+    if (editingIndex !== null) {
+      html += '<button class="btn-danger" id="delete-hand" type="button">Delete</button>';
+      html += '<button class="btn-secondary" id="cancel-edit" type="button">Cancel</button>';
+    } else {
+      html += '<button class="btn-secondary" id="clear-hand" type="button">Clear</button>';
+    }
+    html += '<button class="btn-primary" id="save-hand" type="button">' + (editingIndex === null ? 'Score this hand' : 'Save changes') + '</button></div>';
+
+    panel.innerHTML = html;
+    renderTally();
+  }
+
+  function totalsBeforeDraft() {
+    var rp = replay();
+    var idx = editingIndex === null ? state.hands.length : editingIndex;
+    return idx === 0 ? state.sides.map(function () { return 0; }) : rp.rows[idx - 1].totals;
+  }
+
+  function renderTally() {
+    var t = $('tally');
+    if (!t) return;
+    var r = scoreHand(draft, totalsBeforeDraft());
+    var assigned = r.pts.reduce(function (a, b) { return a + b; }, 0);
+    var html = '';
+    state.sides.forEach(function (s, i) {
+      var d = r.deltas[i];
+      html += '<div class="tally-row"><span class="lbl">' + dot(i) + esc(s.name) +
+        ' <span class="hint" style="margin:0">took ' + r.pts[i] + '</span></span>' +
+        '<span class="d ' + (d > 0 ? 'pos' : d < 0 ? 'neg' : '') + '">' + signed(d) + '</span></div>';
+    });
+    var v = '';
+    if (draft.bidder === null || draft.bid === null) {
+      v = '<span class="hint" style="margin:0">Pick the bidder and bid.</span>';
+    } else {
+      var bn = esc(state.sides[draft.bidder].name);
+      if (draft.bid === MOON) {
+        v = r.moon === 'made' ? '<span class="pos">🌙 ' + bn + ' shot the moon and made it!</span>'
+                              : '<span class="neg">🌙 ' + bn + ' has ' + r.pts[draft.bidder] + ' of 10. Missing the moon loses the game.</span>';
+      } else if (r.made) {
+        v = '<span class="pos">✓ ' + bn + ' made their bid of ' + draft.bid + '</span>';
+      } else {
+        v = '<span class="neg">✗ ' + bn + ' is set: ' + r.pts[draft.bidder] + ' of ' + draft.bid + ', so −' + draft.bid + '</span>';
+      }
+    }
+    html += '<div class="verdict">' + v + '</div>';
+    html += '<div class="unassigned">' + assigned + ' of 10 points assigned' + (assigned < 10 ? ' (' + (10 - assigned) + ' not out)' : '') + '</div>';
+    t.innerHTML = html;
+    var sb = $('save-hand');
+    if (sb) sb.disabled = draft.bidder === null || draft.bid === null;
+  }
+
+  $('hand-panel').addEventListener('click', function (e) {
+    var el = e.target.closest('button');
+    if (!el) return;
+    var d = el.dataset;
+    if (d.bidder !== undefined) { draft.bidder = +d.bidder; }
+    else if (d.bid !== undefined) { draft.bid = d.bid === MOON ? MOON : +d.bid; }
+    else if (d.trump !== undefined) { draft.trump = draft.trump === d.trump ? null : d.trump; }
+    else if (d.card !== undefined) {
+      var v = d.side === 'none' ? null : +d.side;
+      draft.cards[d.card] = draft.cards[d.card] === v ? null : v;
+    }
+    else if (el.id === 'save-hand') { saveHand(); return; }
+    else if (el.id === 'clear-hand') { draft = blankDraft(); }
+    else if (el.id === 'cancel-edit') { editingIndex = null; draft = blankDraft(); save(); renderGame(); return; }
+    else if (el.id === 'delete-hand') {
+      var idx = editingIndex;
+      confirmBox('Delete hand ' + (idx + 1) + '?', 'Scores after it will be recalculated.', function () {
+        state.hands.splice(idx, 1); editingIndex = null; draft = blankDraft(); save(); renderGame();
+      });
+      return;
+    }
+    else return;
+    save();
+    // Re-render just the panel (keeps scroll position since it's in place).
+    renderHandPanel(replay());
+  });
+
+  function saveHand() {
+    if (draft.bidder === null || draft.bid === null) return;
+    var hand = JSON.parse(JSON.stringify(draft));
+    if (editingIndex === null) state.hands.push(hand);
+    else state.hands[editingIndex] = hand;
+    var wasEditing = editingIndex !== null;
+    editingIndex = null;
+    draft = blankDraft();
+    // Keep the trump picker cleared but carry nothing else over.
+    save();
+    renderGame();
+    if (!wasEditing) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderHistory(rp) {
+    var table = $('hist');
+    if (!state.hands.length) {
+      table.innerHTML = '';
+      $('hist-empty').style.display = '';
+      $('hist-hint').style.display = 'none';
+      return;
+    }
+    $('hist-empty').style.display = 'none';
+    $('hist-hint').style.display = '';
+    var html = '<thead><tr><th class="l">#</th><th class="l">Bid</th>';
+    state.sides.forEach(function (s, i) { html += '<th>' + dot(i) + ' ' + esc(s.name) + '</th>'; });
+    html += '</tr></thead><tbody>';
+    state.hands.forEach(function (h, idx) {
+      var row = rp.rows[idx];
+      var bidTxt = (h.bid === MOON ? '🌙' : h.bid) + (h.trump ? ' ' + h.trump : '');
+      html += '<tr data-idx="' + idx + '"' + (editingIndex === idx ? ' class="editing"' : '') + '>' +
+        '<td class="l">' + (idx + 1) + '</td>' +
+        '<td class="l">' + esc(state.sides[h.bidder].name) + ' ' + bidTxt + (row.r.made ? '' : '<span class="set-tag">SET</span>') + '</td>';
+      state.sides.forEach(function (s, i) {
+        var d = row.r.deltas[i];
+        html += '<td><b class="' + (d > 0 ? 'pos' : d < 0 ? 'neg' : '') + '">' + signed(d) + '</b><span class="run">' + row.totals[i] + '</span></td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody>';
+    table.innerHTML = html;
+  }
+
+  $('hist').addEventListener('click', function (e) {
+    var tr = e.target.closest('tr[data-idx]');
+    if (!tr) return;
+    editingIndex = +tr.dataset.idx;
+    draft = JSON.parse(JSON.stringify(state.hands[editingIndex]));
+    save();
+    renderGame();
+    $('hand-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  // ---------- Modals ----------
+  function openHelp() { $('help-modal').classList.add('open'); }
+  $('help-btn-setup').addEventListener('click', openHelp);
+  $('help-btn-game').addEventListener('click', openHelp);
+  $('help-close').addEventListener('click', function () { $('help-modal').classList.remove('open'); });
+  $('help-modal').addEventListener('click', function (e) { if (e.target === this) this.classList.remove('open'); });
+
+  var confirmCb = null;
+  function confirmBox(title, text, cb) {
+    $('confirm-title').textContent = title;
+    $('confirm-text').textContent = text;
+    confirmCb = cb;
+    $('confirm-modal').classList.add('open');
+  }
+  $('confirm-no').addEventListener('click', function () { $('confirm-modal').classList.remove('open'); });
+  $('confirm-yes').addEventListener('click', function () {
+    $('confirm-modal').classList.remove('open');
+    if (confirmCb) confirmCb();
+  });
+
+  $('new-game-btn').addEventListener('click', function () {
+    confirmBox('Start a new game?', 'This clears the current scores. You can change teams and rules next.', function () {
+      setupNames = state.sides.map(function (s) { return s.name; });
+      $('target').value = state.target;
+      $('min-bid').value = state.minBid;
+      state = null; draft = null; editingIndex = null;
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      showSetup();
+    });
+  });
+
+  // ---------- Boot ----------
+  load();
+  if (state) showGame(); else showSetup();
+})();
+</script>
+</body>
+</html>
