@@ -24,9 +24,10 @@ Rules follow [Sharb Online's 10 Point Pitch](https://sharbonline.com/?p=5970): n
 ## How a hand is entered
 
 1. Tap who won the bid, and the bid (minimum bid → 10, or 🌙 Moon).
-2. Optionally tap the trump suit. The point cards then show their real suits (e.g. trump ♥ → Off-Jack is J♦).
-3. For each point card, tap the team that took it. Leave "Not out" if no one had it.
-4. A live tally shows each team's points and whether the bidder made it or was set. Then tap **Score this hand**.
+2. Type (or use − / +) the points each team took. A strip of the point cards and their values sits right above the score boxes as a reminder.
+3. A live tally shows each team's change and whether the bidder made it or was set. It won't save more than 10 points in a hand. Then tap **Score this hand**.
+
+Games saved by the earlier tap-each-card version still load and total correctly.
 
 ## Scoring
 
