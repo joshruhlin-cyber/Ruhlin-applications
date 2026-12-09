@@ -97,6 +97,14 @@
   }
   .btn-help:hover { background: rgba(250,204,21,0.08); }
   .btn-x { background: transparent; color: var(--muted); padding: 4px 8px; font-size: 1.1rem; }
+  .btn-move { background: transparent; border: 1px solid var(--border); color: var(--ink); padding: 3px 9px; font-size: 0.8rem; border-radius: 8px; }
+  .first-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 4px; }
+  .first-pick {
+    display: flex; align-items: center; gap: 10px; padding: 14px 12px; font-size: 1.05rem;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; text-align: left;
+  }
+  .first-pick:hover { border-color: var(--ink); }
+  .first-pick .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
   .you-tag {
@@ -140,6 +148,8 @@
   .turn-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
   .turn-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .turn-who .dot { width: 16px; height: 16px; box-shadow: 0 0 12px currentColor; }
+  .turn-who > div { min-width: 0; }
+  .turn-head > .btn-help { flex-shrink: 0; }
   .turn-who .l { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
   .turn-who .name { font-size: 1.35rem; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .panel.my-turn { border-color: var(--pc); box-shadow: 0 0 0 1px var(--pc), 0 6px 26px rgba(0,0,0,0.4); }
@@ -367,10 +377,6 @@
         <input type="text" id="add-local-input" maxlength="20" placeholder="Player without a phone" />
         <button class="btn-secondary" id="add-local-btn" type="button">Add</button>
       </div>
-      <div class="field">
-        <label for="first-select">Who goes first? (most tiles on the opening move)</label>
-        <select id="first-select"></select>
-      </div>
       <button class="btn-primary" id="start-btn" type="button">Start the game</button>
       <p class="footer-note" id="start-hint"></p>
     </div>
@@ -381,6 +387,7 @@
   <div id="game-screen" hidden>
     <div class="topbar">
       <div class="game-chip">Game <b id="game-code"></b></div>
+      <button class="btn-help" id="new-game-btn" type="button">↺ New game</button>
       <button class="btn-help" id="invite-btn" type="button">📤 Invite</button>
       <button class="btn-help" id="leave-btn" type="button">Leave</button>
     </div>
@@ -623,7 +630,7 @@
         else if (t.qwirkles) celebrate(t.qwirkles > 1 ? 'QWIRKLE ×' + t.qwirkles + '!' : 'QWIRKLE!');
       }
     }
-    if (prev && s.status === 'playing' && isMine(s.current) &&
+    if (prev && s.status === 'playing' && !s.choosingFirst && isMine(s.current) &&
         (prev.status !== 'playing' || prev.current !== s.current || prev.turns.length !== s.turns.length)) {
       buzz(120);
     }
@@ -805,6 +812,8 @@
       '<span class="seat">' + (i + 1) + '</span><span class="dot" style="background:' + p.color + '"></span>' +
       '<span class="nm">' + escapeHtml(p.name) + '</span>' +
       (mine.includes(p.id) ? '<span class="you-tag">YOU</span>' : '') +
+      '<button class="btn-move" type="button" data-move="-1" data-id="' + escapeHtml(p.id) + '" aria-label="Move ' + escapeHtml(p.name) + ' up"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
+      '<button class="btn-move" type="button" data-move="1" data-id="' + escapeHtml(p.id) + '" aria-label="Move ' + escapeHtml(p.name) + ' down"' + (i === s.players.length - 1 ? ' disabled' : '') + '>▼</button>' +
       '<button class="btn-x" type="button" data-remove="' + escapeHtml(p.id) + '" aria-label="Remove ' + escapeHtml(p.name) + '">×</button></div>'
     ).join('');
     $('lobby-list').querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', () => {
@@ -814,7 +823,15 @@
       mutate((st) => {
         if (st.status !== 'lobby') return false;
         st.players = st.players.filter((x) => x.id !== id);
-        st.firstPlayer = clamp(st.firstPlayer, 0, Math.max(0, st.players.length - 1));
+      });
+    }));
+    $('lobby-list').querySelectorAll('[data-move]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.dataset.id, dir = parseInt(b.dataset.move, 10);
+      mutate((st) => {
+        if (st.status !== 'lobby') return false;
+        const i = st.players.findIndex((x) => x.id === id), j = i + dir;
+        if (i < 0 || j < 0 || j >= st.players.length) return false;
+        const tmp = st.players[i]; st.players[i] = st.players[j]; st.players[j] = tmp;
       });
     }));
 
@@ -822,15 +839,10 @@
     $('add-local-input').placeholder = ONLINE ? 'Player without a phone' : 'Add a player';
     $('add-local-input').parentElement.hidden = s.players.length >= MAX_PLAYERS;
 
-    const sel = $('first-select');
-    if (document.activeElement !== sel) {
-      sel.innerHTML = s.players.map((p, i) => '<option value="' + i + '">' + escapeHtml(p.name) + '</option>').join('');
-      sel.value = String(clamp(s.firstPlayer, 0, Math.max(0, s.players.length - 1)));
-    }
     const enough = s.players.length >= 2;
     $('start-btn').disabled = !enough || !amPlayer();
     $('start-hint').textContent = !amPlayer() ? 'Join with your name to play.'
-      : enough ? 'Turns go in the order above, starting with whoever goes first. Anyone can tap Start.' : 'You need at least 2 players.';
+      : enough ? 'Use ▲▼ to match the order you’re sitting in. Turns go around in this order. You’ll pick who goes first next.' : 'You need at least 2 players.';
   }
 
   $('add-local-btn').addEventListener('click', addLocalPlayer);
@@ -846,16 +858,12 @@
     inp.value = '';
     addPlayer(p);
   }
-  $('first-select').addEventListener('change', (e) => {
-    const i = parseInt(e.target.value, 10) || 0;
-    mutate((s) => { if (s.status !== 'lobby') return false; s.firstPlayer = i; });
-  });
   $('start-btn').addEventListener('click', () => {
     mutate((s) => {
       if (s.status !== 'lobby' || s.players.length < 2) return false;
       s.status = 'playing';
-      s.firstPlayer = clamp(s.firstPlayer, 0, s.players.length - 1);
-      s.current = s.firstPlayer;
+      s.choosingFirst = true;
+      s.current = 0;
       s.turns = [];
       s.pending = freshPending();
       s.startedAt = Date.now();
@@ -889,6 +897,7 @@
     showScreen('game-screen');
     $('game-code').textContent = code;
     $('invite-btn').hidden = !ONLINE;
+    $('new-game-btn').hidden = !amPlayer();
     renderTurnPanel();
     renderLeaderboard();
     renderLog();
@@ -898,6 +907,7 @@
   function scorerMode() {
     const s = game.state;
     if (s.status !== 'playing') return 'over';
+    if (s.choosingFirst) return 'choose';
     if (isMine(s.current) || overrideTurn === s.turns.length + ':' + s.current) return 'scorer';
     return 'viewer';
   }
@@ -905,12 +915,13 @@
   function renderTurnPanel() {
     const s = game.state;
     const mode = scorerMode();
-    const key = [s.status, s.turns.length, s.current, mode, s.players.length].join('|');
+    const key = [s.status, s.turns.length, s.current, mode, s.players.length, s.players.map((p) => p.id).join(',')].join('|');
     if (key === panelKey && mode === 'scorer') { updatePendingUI(false); return; }
     panelKey = key;
     const panel = $('turn-panel');
     panel.classList.remove('my-turn');
     if (mode === 'over') { renderGameOver(); return; }
+    if (mode === 'choose') { renderChooseFirst(); return; }
     if (mode === 'viewer') { renderViewer(); return; }
     renderScorer();
   }
@@ -940,6 +951,28 @@
     }));
   }
 
+  // Start of every game: whoever can play the most tiles goes first, so ask each time.
+  function renderChooseFirst() {
+    const s = game.state;
+    let html = '<h2 style="margin-bottom:6px;">Who goes first?</h2>' +
+      '<p class="note" style="margin-bottom:12px;">Whoever can play the <b>most tiles</b> that share a colour or shape. Ties go to the oldest player. Turns then go around in seat order.</p>';
+    if (amPlayer()) {
+      html += '<div class="first-grid">' + s.players.map((p, i) =>
+        '<button type="button" class="first-pick" data-p="' + i + '"><span class="dot" style="background:' + p.color + '"></span>' +
+        '<span class="nm">' + escapeHtml(p.name) + '</span></button>').join('') + '</div>';
+    } else {
+      html += '<p class="empty-state">The players are choosing…</p>';
+    }
+    $('turn-panel').innerHTML = html;
+    $('turn-panel').querySelectorAll('.first-pick').forEach((b) => b.addEventListener('click', () => {
+      const i = parseInt(b.dataset.p, 10);
+      mutate((st) => {
+        if (st.status !== 'playing' || !st.choosingFirst || st.turns.length) return false;
+        st.choosingFirst = false; st.firstPlayer = i; st.current = i; st.pending = freshPending();
+      });
+    }));
+  }
+
   function getDraft() {
     const s = game.state;
     const key = s.turns.length + ':' + s.current;
@@ -963,10 +996,10 @@
       '<input class="score-input" id="score-input" type="number" inputmode="numeric" min="0" max="' + MAX_TURN + '" aria-label="Points this move" />' +
       '<button class="step plus" id="plus-btn" type="button" aria-label="Increase score">+</button></div>';
     html += '<div class="score-sub" id="score-sub"></div>';
-    html += '<button class="qwirkle-btn" id="qwirkle-btn" type="button">QWIRKLE!<small>12</small><span class="qcount" id="qcount"></span></button>';
+    html += '<button class="btn-primary" id="submit-btn" type="button"></button>';
+    html += '<button class="qwirkle-btn" id="qwirkle-btn" type="button" style="margin-top:12px;">QWIRKLE!<small>12</small><span class="qcount" id="qcount"></span></button>';
     html += '<div class="btn-row"><button class="btn-secondary" id="swap-btn" type="button">⇄ Swapped tiles (0)</button>' +
       '<button class="btn-toggle" id="out-btn" type="button" aria-pressed="false">🏁 Went out +6</button></div>';
-    html += '<button class="btn-primary" id="submit-btn" type="button"></button>';
     html += '<button class="link-btn" id="reset-pending-btn" type="button">Start this move over at 2</button>';
     if (!own) html += '<button class="link-btn" id="release-btn" type="button">Let ' + escapeHtml(p.name) + ' score it instead</button>';
     panel.innerHTML = html;
@@ -1115,18 +1148,22 @@
       '<div class="big">' + escapeHtml(names.join(' & ')) + (names.length > 1 ? ' tie!' : ' wins!') + '</div>' +
       '<div class="l">' + top + ' points after ' + s.turns.length + ' turns</div></div>';
     if (amPlayer()) {
-      html += '<button class="btn-primary" id="rematch-btn" type="button">Rematch (same players)</button>' +
-        '<button class="link-btn" id="to-lobby-btn" type="button">Back to the lobby to change players</button>';
+      html += '<button class="btn-primary" id="rematch-btn" type="button">Play again with the same players</button>';
     }
     $('turn-panel').innerHTML = html;
-    if ($('rematch-btn')) $('rematch-btn').addEventListener('click', () => mutate((st) => {
-      if (st.status !== 'finished') return false;
-      st.status = 'playing'; st.turns = []; st.current = st.firstPlayer; st.pending = freshPending();
-    }));
-    if ($('to-lobby-btn')) $('to-lobby-btn').addEventListener('click', () => mutate((st) => {
-      st.status = 'lobby'; st.turns = []; st.current = st.firstPlayer; st.pending = freshPending();
-    }));
+    if ($('rematch-btn')) $('rematch-btn').addEventListener('click', () => newGameSamePlayers(false));
   }
+
+  // Back to the lobby with everyone still in it. Every phone follows; nobody rejoins.
+  function newGameSamePlayers(ask) {
+    const s = game.state;
+    if (ask && s.turns.length && !confirm('Start a new game with the same players? This game’s scores will be cleared for everyone.')) return;
+    mutate((st) => {
+      if (st.status === 'lobby') return false;
+      st.status = 'lobby'; st.turns = []; st.choosingFirst = false; st.current = 0; st.pending = freshPending();
+    });
+  }
+  $('new-game-btn').addEventListener('click', () => newGameSamePlayers(true));
 
   // ---------- Leaderboard ----------
   function renderLeaderboard() {
@@ -1141,7 +1178,7 @@
     order.forEach((i, pos) => {
       const p = s.players[i], st = stats[i];
       if (st.total !== prevTotal) { rank = pos + 1; prevTotal = st.total; }
-      const isUp = s.status === 'playing' && i === s.current;
+      const isUp = s.status === 'playing' && !s.choosingFirst && i === s.current;
       const leader = rank === 1 && st.total > 0;
       const meta = st.turns ? 'Last ' + (st.last.swap ? 'swap' : '+' + turnTotal(st.last)) + ' · Best ' + st.best + ' · Avg ' + (st.total / st.turns).toFixed(1) : 'No moves yet';
       html += '<div class="lb-row' + (isUp ? ' is-up' : '') + '" data-p="' + i + '" style="--pc:' + p.color + '">' +
@@ -1218,6 +1255,7 @@
     mutate((st) => {
       if (st.turns.length !== n) return false;
       const last = st.turns.pop();
+      st.choosingFirst = false;
       st.current = last.p;
       st.status = 'playing';
       st.pending = last.swap ? freshPending() : { score: last.score, qwirkles: last.qwirkles || 0, wentOut: !!last.wentOut };
@@ -1291,7 +1329,7 @@
       const t = stats[i].total;
       return s.players[i].name + (pos === 0 && t > 0 ? ' leads with ' : ' has ') + t + ' point' + (t === 1 ? '' : 's');
     });
-    if (s.status === 'playing') parts.push('It is ' + s.players[s.current].name + "'s turn");
+    if (s.status === 'playing' && !s.choosingFirst) parts.push('It is ' + s.players[s.current].name + "'s turn");
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(new SpeechSynthesisUtterance(parts.join('. ')));
   });
