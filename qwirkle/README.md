@@ -33,18 +33,23 @@ the app falls back to **single-phone mode**: add everyone in the lobby and pass 
    a QR code, and a share link (`…/qwirkle/?g=CODE`).
 2. **Join**: everyone else opens the link or scans the QR code (or types the code) and enters their name.
    They appear in everyone's lobby live. Someone without a phone can be added from any phone.
-   Pick who goes first (the player with the most tiles to play).
-3. **Start**: anyone in the game taps *Start the game*, and all phones move to the scoring page.
-4. **Score**: on your turn, your phone shows the scorer and buzzes. Everyone else sees
+   Use the **▲▼** arrows to put players in the order you're sitting. Turns go around in that order.
+3. **Start**: anyone in the game taps *Start the game*, and all phones move to the game.
+4. **Who goes first?**: at the start of every game, all phones show everyone's names. Tap whoever can play
+   the most tiles (ties go to the oldest player). Turns then go around in seat order from that person.
+5. **Score**: on your turn, your phone shows the scorer and buzzes. Everyone else sees
    "Sam is up — counting 7…", and the number updates as you tap.
    - Each move starts at **2**. Use **− / +** (hold to repeat), or tap the number to type it.
-   - **QWIRKLE!** sets the move to **12**. Use + for any other lines that move scored. Tap again for a double (+12).
+   - The **Add to score** button sits right under the number, so it's + + + then Add.
+   - **QWIRKLE!** (below Add) sets the move to **12**. Use + for any other lines that move scored. Tap again for a double (+12).
    - **Swapped tiles (0)** logs a 0-point turn.
-   - **Went out +6** adds the bonus for emptying your hand and ends the game.
+   - **Went out +6** adds the bonus for emptying your hand and ends the game with a winner screen.
    - If someone's phone is asleep, another player can tap *Enter Sam's score from this phone*.
-5. The leaderboard re-ranks with animation after each move. Qwirkles pop up on every phone.
+6. The leaderboard re-ranks with animation after each move. Qwirkles pop up on every phone.
    **Undo last turn** and tapping a move in the turn log work from any player's phone.
-6. At the end: **Rematch** (same players) or **Back to the lobby** (change players).
+7. **New game, same players**: tap **↺ New game** at the top at any time, or **Play again** on the winner screen.
+   Every phone goes back to the lobby with the same players and the same link, so nobody has to rejoin.
+   Reorder seats if needed, then Start and pick who goes first.
 
 Reloading or reopening the link drops you straight back into your game. The phone remembers your seat.
 If you switch phones, join with the same name to reclaim your seat.
