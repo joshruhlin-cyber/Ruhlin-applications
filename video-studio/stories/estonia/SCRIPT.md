@@ -1,4 +1,4 @@
-# "The Door That Sank a Ferry" — draft v1 (not yet approved)
+# "The Door That Sank a Ferry" — v1 (approved 2026-12-22)
 Language: English
 
 A ferry built to carry nearly a thousand people sank in less than an hour, and it started with its front door.
