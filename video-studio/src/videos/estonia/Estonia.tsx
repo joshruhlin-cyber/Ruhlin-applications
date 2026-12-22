@@ -105,7 +105,7 @@ export const Estonia: React.FC = () => {
         <PaperSea t={t} />
         <Moon />
         <Ship {...state} />
-        <Bridge t={t} />
+        {((t >= S[1] && t < S[2]) || (t >= S[9] && t < S[10])) && <Bridge t={t} />}
         {/* a lookout on the foredeck: only before the water comes in */}
         {t < S[8] && (
           <Cutout

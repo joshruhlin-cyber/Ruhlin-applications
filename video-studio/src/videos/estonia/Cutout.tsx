@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import { bodyFront, FrontOpts, INK, Outfit, Pen } from "../../vendor/cartoon/toon";
 
-const UNIT = 0.00216, K = 1.5, TOP = 160;
+const UNIT = 0.00216, K = 1, TOP = 160;
 
 export const CAPTAIN: Outfit = { jacket: "#2b3f63", pants: "#27304a", boots: INK, hat: "police", band: "#e8c45a", buttons: "#e8c45a", build: "stout", moustache: "#6a4a30", belt: null };
 export const OFFICER: Outfit = { jacket: "#2b3f63", pants: "#27304a", boots: INK, hat: "police", band: "#e8e4d8", buttons: "#e8c45a", build: "tall", belt: null };
@@ -28,8 +28,8 @@ const paperEdge = (cv: HTMLCanvasElement) => {
   g.save();
   g.globalCompositeOperation = "destination-over";
   for (const [img, r] of [[white, 4], [white, 8], [grey, 10]] as const) {
-    for (let i = 0; i < 32; i++) {
-      const a = (i / 32) * Math.PI * 2;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
       g.drawImage(img, Math.cos(a) * r * K, Math.sin(a) * r * K);
     }
   }
@@ -46,7 +46,8 @@ export const Cutout: React.FC<{ outfit: Outfit; at: [number, number, number]; sc
     t.colorSpace = THREE.SRGBColorSpace;
     return { canvas: c, texture: t };
   }, []);
-  const key = JSON.stringify(opts);
+  // redraw only when the pose changes visibly
+  const key = JSON.stringify(opts, (_, v) => (typeof v === "number" ? Math.round(v * 4) / 4 : v));
   useLayoutEffect(() => {
     const g = canvas.getContext("2d")!;
     g.setTransform(1, 0, 0, 1, 0, 0);
