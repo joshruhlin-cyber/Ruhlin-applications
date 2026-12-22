@@ -7,6 +7,8 @@ import { useThree } from "@react-three/fiber";
 import voice from "../../../stories/estonia/voice/voice.mp3";
 import { Ship, ShipState } from "./Ship";
 import { END, S } from "./timing";
+import { Cutout, SAILOR } from "./Cutout";
+import { Bridge, BRIDGE_AT, Moon, PaperSea } from "./Paper";
 
 const ramp = (t: number, times: number[], values: number[]) =>
   interpolate(t, times, values, { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
@@ -15,15 +17,15 @@ type V = [number, number, number];
 // One camera move per sentence: from → to, looking at a point.
 const SHOTS: { from: V; to: V; look: V; lookTo?: V }[] = [
   { from: [34, 12, 34], to: [29, 9, 29], look: [0, 1, 0] },
-  { from: [44, 5, 22], to: [38, 5, 30], look: [0, 2, 0] },
+  { from: [3, 203.6, 12], to: [1.5, 203.2, 10.5], look: [0, 201.6, -1] },
   { from: [24, 4, 13], to: [22, 4, 11], look: [9, 1.2, 0] },
   { from: [19, 5, 17], to: [18, 4, 15], look: [8.5, 1.2, 0] },
   { from: [17, 2.5, 11], to: [15, 2, 9], look: [8.6, 0.8, 0] },
   { from: [20, 1.6, 12], to: [18, 1.4, 10], look: [8.8, 0.8, 0] },
-  { from: [46, 9, 30], to: [40, 8, 27], look: [0, 2, 0] },
+  { from: [19, 5.5, 13], to: [17, 4.8, 11.5], look: [8, 2.4, 0] },
   { from: [21, 3, 12], to: [19, 2.6, 11], look: [9, 0.9, 0] },
   { from: [24, 5, 17], to: [26, 5, 18], look: [10, 0.6, 0] },
-  { from: [8, 6.5, 14], to: [7, 6, 12], look: [1, 4.4, 0] },
+  { from: [-2.5, 203.2, 11], to: [0, 202.6, 9.5], look: [0, 201.4, -0.5] },
   { from: [23, 9, 19], to: [19, 10, 20], look: [5, 1, 0], lookTo: [1, 1, 0] },
   { from: [30, 3, 3], to: [27, 3, 2], look: [0, 1.5, 0] },
   { from: [34, 4, 6], to: [38, 5, 10], look: [0, 1.5, 0] },
@@ -39,7 +41,7 @@ const Camera: React.FC<{ t: number; shake: number }> = ({ t, shake }) => {
   const s = SHOTS[i];
   const at = (a: V, b: V) => a.map((v, j) => v + (b[j] - v) * k) as V;
   const look = at(s.look, s.lookTo ?? s.look);
-  const p = at(s.from, s.to).map((v, j) => look[j] + (v - look[j]) * (i === 9 ? 1 : 0.85));
+  const p = at(s.from, s.to).map((v, j) => look[j] + (v - look[j]) * (i === 9 || i === 1 ? 1 : 0.85));
   camera.position.set(p[0] + Math.sin(t * 61) * shake, p[1] + Math.sin(t * 47) * shake, p[2]);
   camera.lookAt(...look);
   return null;
@@ -65,22 +67,6 @@ const Sea: React.FC<{ t: number; rough: number }> = ({ t, rough }) => {
   );
 };
 
-// The bridge's warning panel: every lamp stays calm.
-const Panel: React.FC = () => (
-  <group position={[1.4, 6.3, 2]} rotation={[0, 0.46, 0]} scale={0.72}>
-    <mesh>
-      <boxGeometry args={[4.4, 2.4, 0.3]} />
-      <meshStandardMaterial color="#3a434d" />
-    </mesh>
-    {[-1.3, 0, 1.3].map((x) => (
-      <mesh key={x} position={[x, 0, 0.25]}>
-        <sphereGeometry args={[0.38, 24, 16]} />
-        <meshStandardMaterial color="#3ddc6a" emissive="#22c04f" emissiveIntensity={0.9} />
-      </mesh>
-    ))}
-  </group>
-);
-
 export const Estonia: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
@@ -94,7 +80,7 @@ export const Estonia: React.FC = () => {
       (t >= S[1] ? Math.sin(t * 1.3) * ramp(t, [S[11], S[11] + 1], [0.035, 0]) : 0) +
       ramp(t, [S[11], S[12], S[13], S[14] + 2], [0, 0.3, 0.7, 1.45]),
     sink: ramp(t, [S[12], S[13], S[14], S[14] + 2], [0, 0.6, 3.2, 8]),
-    cutaway: t >= S[3] && t < S[13] && !(t >= S[6] && t < S[7]) && !(t >= S[9] && t < S[10]),
+    cutaway: t >= S[3] && t < S[13] && !(t >= S[6] && t < S[7]),
     visorLift: ramp(t, [S[2] + 0.8, S[2] + 2.6, S[2] + 3.8, S[3]], [0, 1.15, 1.15, 0]),
     visorFall: ramp(t, [tear + 0.4, tear + 3], [0, 1]),
     ramp: ramp(t, [tear + 1.2, tear + 2.8], [0, 1.75]),
@@ -116,8 +102,23 @@ export const Estonia: React.FC = () => {
         <directionalLight position={[12, 18, 14]} intensity={2.2} color="#e8f0ff" />
         <Camera t={t} shake={shake} />
         <Sea t={t} rough={t >= S[13] ? 0.3 : 0.38} />
+        <PaperSea t={t} />
+        <Moon />
         <Ship {...state} />
-        {t >= S[9] && t < S[10] && <Panel />}
+        <Bridge t={t} />
+        {/* a lookout on the foredeck: only before the water comes in */}
+        {t < S[8] && (
+          <Cutout
+            outfit={SAILOR}
+            at={[7.3, 2.6, 0.6]}
+            scale={1.15}
+            opts={
+              t >= bang && t < S[7] + 1.5
+                ? { expr: "alarmed", lift: 0, arm: "up", armK: Math.min(1, (t - bang) * 6), seed: 5 }
+                : { expr: "neutral", look: Math.sin(t * 0.9), blink: t % 2.9 < 0.12, shoulder: Math.sin(t * 2.2) * 2, seed: 5 }
+            }
+          />
+        )}
       </ThreeCanvas>
     </AbsoluteFill>
   );
