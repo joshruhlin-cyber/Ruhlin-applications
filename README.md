@@ -49,3 +49,16 @@ Then update the app-specific settings that store the site address:
 - **Step Squad**: in Supabase → **Authentication → URL Configuration**, set **Site URL** and **Redirect URLs** to the new address,
   so sign-up and password-reset emails link to the right place.
 - Anyone who saved an app to their phone's Home Screen should re-add it from the new address.
+
+## Keeping Supabase awake
+
+Free Supabase projects pause after 7 days without use, and then Qwirkle and Step Squad stop working until
+someone clicks **Restore project** in the Supabase dashboard.
+[`.github/workflows/supabase-keepalive.yml`](./.github/workflows/supabase-keepalive.yml) prevents that.
+It's a GitHub Action that reads one row from the database every Monday and Thursday. Nothing is written.
+
+- To check it, open the repository's **Actions** tab → **Supabase keep-alive**. Each run shows ✅ or ❌.
+  **Run workflow** triggers one by hand.
+- A ❌ usually means the project was already paused. Restore it in Supabase; the next run goes back to ✅.
+- GitHub turns off scheduled jobs in a repository with no commits for 60 days, and emails you first.
+  If that happens, click **Enable workflow** on the Actions tab.
