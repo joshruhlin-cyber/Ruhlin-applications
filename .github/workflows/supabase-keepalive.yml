@@ -1,0 +1,29 @@
+# Keeps the free Supabase project (used by Qwirkle and Step Squad) from pausing.
+# Supabase pauses free projects after 7 days without database activity,
+# so this runs a tiny read twice a week. Nothing is written.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: '17 15 * * 1,4'   # Mondays and Thursdays, 15:17 UTC
+  workflow_dispatch:           # "Run workflow" button on the Actions tab, for a manual check
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read one row from the database
+        run: |
+          # Same public URL and publishable key as qwirkle/config.js (safe to be public).
+          URL='https://fbfvkxmxjchkrmwmgchj.supabase.co'
+          KEY='sb_publishable_q9fHTRMaGkzs8JD0_NcItQ_IXY3S_eU'
+          code=$(curl -s -o response.txt -w '%{http_code}' --retry 3 --retry-delay 20 \
+            -H "apikey: $KEY" "$URL/rest/v1/qwirkle_games?select=code&limit=1")
+          echo "HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::Supabase didn't answer (HTTP $code). The project may already be paused: open the Supabase dashboard and click Restore project."
+            cat response.txt
+            exit 1
+          fi
+          echo "Supabase is awake."
